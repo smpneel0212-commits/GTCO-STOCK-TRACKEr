@@ -28,6 +28,16 @@
   display: flex !important;
 }
 
+.shop-pill {
+  transition: all 0.15s ease;
+}
+
+.shop-pill.active {
+  border-color: #15803d;
+  background-color: #f0fdf4;
+  box-shadow: 0 2px 6px -1px rgba(21, 128, 61, 0.16);
+}
+
 .lot-badge {
   font-family: 'JetBrains Mono', monospace;
   font-weight: 700;

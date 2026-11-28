@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>GTCO Stock Tracker - APMC Inward, Shop Stock, Weighing & Sales Platform</title>
+  <title>GTCO Stock Tracker - MC Patil Traders (Sedam) & Patil and Company (Kalaburagi)</title>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,7 +47,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=5.0">
+  <link rel="stylesheet" href="style.css?v=6.0">
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-600 selection:text-white">
 
@@ -63,7 +63,7 @@
           🌾
         </div>
         <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">GTCO Stock Tracker</h1>
-        <p class="text-xs text-slate-500 font-medium">APMC Inward, Shop Stock, Weighing & Sales</p>
+        <p class="text-xs text-slate-500 font-medium">MC Patil Traders (Sedam) • Patil and Company (Kalaburagi) • Godown</p>
       </div>
 
       <!-- Auth Form -->
@@ -148,7 +148,7 @@
                   <span class="w-1.5 h-1.5 rounded-full bg-brand-600 mr-1.5 animate-pulse"></span> Live
                 </span>
               </div>
-              <p class="text-[11px] text-slate-500 font-medium hidden sm:block truncate">Inward • Shop Stock • Loose 50kg • Sales</p>
+              <p class="text-[11px] text-slate-500 font-medium hidden sm:block truncate">MC Patil Traders (Sedam) • Patil & Co. (Kalaburagi) • Godown</p>
             </div>
 
             <!-- User Auth Badge & Lock Action -->
@@ -175,6 +175,11 @@
               <i data-lucide="store" class="w-3.5 h-3.5 text-indigo-600"></i>
               <span>Shop Stock & Loose</span>
               <span id="badge-shopstock-count" class="text-[10px] px-1.5 rounded-full bg-indigo-100 text-indigo-800">0</span>
+            </button>
+            <button id="nav-btn-transfers" onclick="app.navigate('transfers')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-cyan-600"></i>
+              <span>Transfers & Moves</span>
+              <span id="badge-transfers-count" class="text-[10px] px-1.5 rounded-full bg-cyan-100 text-cyan-800">0</span>
             </button>
             <button id="nav-btn-outward" onclick="app.navigate('outward')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
               <i data-lucide="truck" class="w-3.5 h-3.5 text-amber-600"></i>
@@ -212,16 +217,22 @@
               <span class="hidden xl:inline">Clear All</span>
             </button>
 
+            <!-- Transfer Stock Between Shops / Godown -->
+            <button onclick="app.openTransferModal()" title="Transfer Stock Between MC Patil Traders, Patil & Co., or Godown/Warehouse" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold shadow-sm transition">
+              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Transfer</span>
+            </button>
+
             <!-- New Outward Button -->
             <button onclick="app.openNewOutwardModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition">
               <i data-lucide="truck" class="w-3.5 h-3.5"></i>
-              <span>+ Outward</span>
+              <span class="hidden lg:inline">+ Outward</span>
             </button>
 
-            <!-- New Inward Button -->
+            <!-- New Inward / Purchase Button -->
             <button onclick="app.openNewInwardModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm transition">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-              <span>+ Inward</span>
+              <span>+ Inward / Buy</span>
             </button>
           </div>
 
@@ -229,7 +240,7 @@
       </div>
 
       <!-- Mobile Navigation Sub-bar -->
-      <div class="md:hidden border-t border-slate-200 bg-white grid grid-cols-6 p-1 text-center">
+      <div class="md:hidden border-t border-slate-200 bg-white grid grid-cols-7 p-1 text-center">
         <button id="mob-nav-inward" onclick="app.navigate('inward')" class="mob-nav-tab active flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
           <i data-lucide="arrow-down-left" class="w-4 h-4 mb-0.5 text-emerald-600"></i>
           <span>Inward</span>
@@ -237,6 +248,10 @@
         <button id="mob-nav-shopstock" onclick="app.navigate('shopstock')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
           <i data-lucide="store" class="w-4 h-4 mb-0.5 text-indigo-600"></i>
           <span>Shop</span>
+        </button>
+        <button id="mob-nav-transfers" onclick="app.navigate('transfers')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
+          <i data-lucide="arrow-left-right" class="w-4 h-4 mb-0.5 text-cyan-600"></i>
+          <span>Move</span>
         </button>
         <button id="mob-nav-outward" onclick="app.navigate('outward')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
           <i data-lucide="truck" class="w-4 h-4 mb-0.5 text-amber-600"></i>
@@ -259,6 +274,11 @@
 
     <!-- MAIN APP CONTAINER -->
     <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5">
+
+      <!-- MULTI-SHOP & GODOWN UNIFIED LIVE SWITCHER (SAME PAGE FOR BOTH SHOPS) -->
+      <section id="shop-switcher-bar" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Rendered dynamically by renderShopSwitcher() -->
+      </section>
 
       <!-- REAL-TIME KPI SUMMARY BANNER (Filters adaptively) -->
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -333,10 +353,15 @@
           </div>
 
           <!-- Filter Dropdowns -->
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 flex-shrink-0">
-            <!-- Filter by Farmer -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 flex-shrink-0">
+            <!-- Filter by Shop / Establishment -->
+            <select id="filter-shop" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white text-slate-800 focus:ring-2 focus:ring-brand-500">
+              <option value="">🏪 All Shops & Godown</option>
+            </select>
+
+            <!-- Filter by Farmer / Source -->
             <select id="filter-farmer" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
-              <option value="">👤 All Farmers</option>
+              <option value="">👤 All Farmers & Market</option>
             </select>
 
             <!-- Filter by Commodity -->
@@ -384,17 +409,21 @@
           
           <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Inward Lots: Unweighed → Weighed (Not Sold) → Sold</h2>
-              <p class="text-xs text-slate-500">Track whether farmer stock is Unweighed, Weighed & waiting in Shop Stock, or Sold to an APMC Buyer with Shop Bill No.</p>
+              <h2 class="text-base font-bold text-slate-900">Inward Lots & Market Purchases: Both Shops Combined</h2>
+              <p class="text-xs text-slate-500">Track Farmer Deposits & Own Market Purchases across <strong>MC Patil Traders (Sedam)</strong>, <strong>Patil and Company (Kalaburagi)</strong>, and Godown/Warehouses with live movement tracking.</p>
             </div>
             <div class="flex items-center gap-2">
+              <button onclick="app.navigate('transfers')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 text-xs font-bold transition">
+                <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+                <span>Transfers & Locations</span>
+              </button>
               <button onclick="app.navigate('shopstock')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold transition">
                 <i data-lucide="store" class="w-3.5 h-3.5"></i>
                 <span>View Shop Stock & Loose</span>
               </button>
               <button onclick="app.openNewInwardModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition">
                 <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                <span>Record New Inward</span>
+                <span>Record Inward / Market Buy</span>
               </button>
             </div>
           </div>
@@ -405,13 +434,14 @@
                 <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                   <th class="py-3 px-3">Lot ID</th>
                   <th class="py-3 px-3">Date</th>
-                  <th class="py-3 px-3">Farmer</th>
+                  <th class="py-3 px-3">Current Shop & Location</th>
+                  <th class="py-3 px-3">Farmer / Source</th>
                   <th class="py-3 px-3">Commodity</th>
-                  <th class="py-3 px-3 text-center">Inward (Raw)</th>
+                  <th class="py-3 px-3 text-center">Inward / Buy</th>
                   <th class="py-3 px-3 text-center text-indigo-700 bg-indigo-50/50">Weighed (Not Sold)</th>
                   <th class="py-3 px-3 text-emerald-800 bg-emerald-50/40">Sold Status & Buyer</th>
                   <th class="py-3 px-3">Shop Bill No.</th>
-                  <th class="py-3 px-3 text-center">Store / Outward</th>
+                  <th class="py-3 px-3 text-center">Bal / Move</th>
                   <th class="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
@@ -447,12 +477,12 @@
                 <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                   <th class="py-3 px-4">Lot ID</th>
                   <th class="py-3 px-4">Weighed Date</th>
-                  <th class="py-3 px-4">Farmer Name</th>
+                  <th class="py-3 px-4">Owner / Source</th>
                   <th class="py-3 px-4">Commodity</th>
                   <th class="py-3 px-4 text-center text-indigo-700">Weighed (Not Sold)</th>
-                  <th class="py-3 px-4">Location</th>
+                  <th class="py-3 px-4">Current Shop & Location</th>
                   <th class="py-3 px-4">Status</th>
-                  <th class="py-3 px-4 text-right">Sell to Buyer</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody id="shop-farmer-weighed-body" class="divide-y divide-slate-100">
@@ -493,7 +523,8 @@
                     <tr class="bg-slate-50/70 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider sticky top-0">
                       <th class="py-2 px-3">Lot ID</th>
                       <th class="py-2 px-3">Weighed Date</th>
-                      <th class="py-2 px-3">From Farmer Lot</th>
+                      <th class="py-2 px-3">Shop / Yard</th>
+                      <th class="py-2 px-3">From Owner Lot</th>
                       <th class="py-2 px-3">Commodity</th>
                       <th class="py-2 px-3 text-right">Loose Weight (kg)</th>
                       <th class="py-2 px-3 text-right">Credited Account</th>
@@ -523,6 +554,7 @@
                 <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                   <th class="py-3 px-4">Shop Lot ID</th>
                   <th class="py-3 px-4">Converted Date</th>
+                  <th class="py-3 px-4">Current Shop & Location</th>
                   <th class="py-3 px-4">Owner</th>
                   <th class="py-3 px-4">Commodity</th>
                   <th class="py-3 px-4 text-center text-indigo-700 bg-indigo-50/50">Weighed (Not Sold)</th>
@@ -532,6 +564,82 @@
                 </tr>
               </thead>
               <tbody id="shop-converted-bags-body" class="divide-y divide-slate-100">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ========================================== -->
+      <!-- VIEW 2B: INTER-SHOP & WAREHOUSE TRANSFERS  -->
+      <!-- ========================================== -->
+      <section id="view-transfers" class="view-panel space-y-5">
+
+        <!-- Active Current Locations & Movement Trail Matrix -->
+        <div class="bg-white rounded-2xl border border-cyan-200/90 shadow-xs overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-cyan-100 bg-cyan-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <i data-lucide="map-pinned" class="w-4 h-4 text-cyan-700"></i>
+                <h2 class="text-base font-bold text-slate-900">Live Stock Location & Movement Tracker (Sedam • Kalaburagi • Godown)</h2>
+              </div>
+              <p class="text-xs text-slate-600">See where every active farmer lot, market purchase, and 50 kg shop batch is currently held and transfer between <strong>MC Patil Traders (Sedam)</strong>, <strong>Patil & Co. (Kalaburagi)</strong>, and <strong>Godown / Warehouses</strong>.</p>
+            </div>
+            <button onclick="app.openTransferModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold transition shadow-sm">
+              <i data-lucide="arrow-left-right" class="w-4 h-4"></i>
+              <span>+ New Stock Transfer</span>
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                  <th class="py-3 px-4">Lot ID</th>
+                  <th class="py-3 px-4">Owner / Source</th>
+                  <th class="py-3 px-4">Commodity</th>
+                  <th class="py-3 px-4">Origin Shop</th>
+                  <th class="py-3 px-4 bg-cyan-50/50 text-cyan-900">Current Shop & Storage</th>
+                  <th class="py-3 px-4">Movement Route</th>
+                  <th class="py-3 px-4 text-center">Balance Bags</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Move / History</th>
+                </tr>
+              </thead>
+              <tbody id="transfers-active-locations-body" class="divide-y divide-slate-100">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Transfer History Ledger -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Inter-Shop & Godown / Warehouse Transfer History</h2>
+              <p class="text-xs text-slate-500">Complete movement log between Sedam APMC, Kalaburagi APMC, Main Godown, and Overflow Warehouses (all columns editable)</p>
+            </div>
+            <span id="transfers-history-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">0 Transfers</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                  <th class="py-3 px-3">Transfer #</th>
+                  <th class="py-3 px-3">Date & Time</th>
+                  <th class="py-3 px-3">Source -> Dest Lot</th>
+                  <th class="py-3 px-3">Commodity</th>
+                  <th class="py-3 px-3">From (Shop & Storage)</th>
+                  <th class="py-3 px-3">To (Shop & Storage)</th>
+                  <th class="py-3 px-3 text-center">Bags Moved</th>
+                  <th class="py-3 px-3">Purpose / Reason</th>
+                  <th class="py-3 px-3">Vehicle #</th>
+                  <th class="py-3 px-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="transfers-table-body" class="divide-y divide-slate-100">
                 <!-- Dynamically populated -->
               </tbody>
             </table>
@@ -563,13 +671,14 @@
                 <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                   <th class="py-3 px-4">Gate Pass #</th>
                   <th class="py-3 px-4">Date & Time</th>
+                  <th class="py-3 px-4">From Shop</th>
                   <th class="py-3 px-4">Source Lot ID</th>
                   <th class="py-3 px-4">Commodity</th>
-                  <th class="py-3 px-4">Farmer</th>
+                  <th class="py-3 px-4">Owner / Farmer</th>
                   <th class="py-3 px-4 text-center font-bold text-amber-700">Outward Bags</th>
                   <th class="py-3 px-4">Dispatched To</th>
                   <th class="py-3 px-4">Vehicle #</th>
-                  <th class="py-3 px-4 text-right">Gate Pass Slip</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody id="outward-table-body" class="divide-y divide-slate-100">
@@ -611,9 +720,10 @@
                 <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
                   <th class="py-3 px-4">Shop Bill No.</th>
                   <th class="py-3 px-4">Sale Date</th>
+                  <th class="py-3 px-4">Sold At Shop</th>
                   <th class="py-3 px-4">Sold To (APMC Buyer)</th>
                   <th class="py-3 px-4">Lot ID</th>
-                  <th class="py-3 px-4">Owner (Farmer / Shop)</th>
+                  <th class="py-3 px-4">Owner (Farmer / Market / Shop)</th>
                   <th class="py-3 px-4">Commodity</th>
                   <th class="py-3 px-4">Sold Qty</th>
                   <th class="py-3 px-4">Net Weight</th>
@@ -671,6 +781,11 @@
             <i data-lucide="briefcase" class="w-4 h-4"></i>
             <span>Buyers Directory</span>
             <span id="badge-master-buyers" class="ml-1 px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
+          </button>
+          <button id="master-tab-shops" onclick="app.switchMasterTab('shops')" class="master-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
+            <i data-lucide="store" class="w-4 h-4"></i>
+            <span>Shops & Godowns</span>
+            <span id="badge-master-shops" class="ml-1 px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
           </button>
         </div>
 
@@ -799,6 +914,35 @@
           </div>
         </div>
 
+        <!-- MASTER PANEL 5: SHOPS & GODOWNS / YARDS -->
+        <div id="master-panel-shops" class="master-panel hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">APMC Shops & Godowns Directory</h3>
+              <p class="text-xs text-slate-500">Manage MC Patil Traders (Sedam), Patil and Company (Kalaburagi), Main Godown, or add external warehouses</p>
+            </div>
+            <button onclick="app.openShopModal()" class="px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition flex items-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Add Shop / Warehouse</span>
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                  <th class="py-3 px-4">Shop / Godown Name</th>
+                  <th class="py-3 px-4">Market / City</th>
+                  <th class="py-3 px-4">Type</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="master-shops-table-body" class="divide-y divide-slate-100">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
       </section>
 
     </main>
@@ -812,8 +956,8 @@
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
-          <h3 class="text-base font-extrabold text-slate-900">Record Farmer Inward Entry</h3>
-          <p class="text-xs text-slate-500">Deposit unweighed bags into godown store</p>
+          <h3 class="text-base font-extrabold text-slate-900">Record Inward / Market Purchase</h3>
+          <p class="text-xs text-slate-500">Deposit farmer produce or own APMC market purchase into MC Patil Traders, Patil & Co., or Godown</p>
         </div>
         <button onclick="app.closeModal('modal-inward')" class="text-slate-400 hover:text-slate-600 p-1">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -821,9 +965,31 @@
       </div>
 
       <form id="form-inward" onsubmit="app.handleInwardSubmit(event)" class="space-y-4">
+
+        <!-- Receiving Shop & Source Type -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="inward-shop" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Receiving Shop / Yard *
+              </label>
+              <button type="button" onclick="app.openShopModal('inward-shop')" class="text-[11px] text-brand-700 hover:text-brand-800 font-bold hover:underline">+ Add</button>
+            </div>
+            <select id="inward-shop" onchange="app.syncDefaultLocationForShop('inward-shop', 'inward-location')" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900"></select>
+          </div>
+          <div>
+            <label for="inward-source-type" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Stock Source *
+            </label>
+            <select id="inward-source-type" onchange="app.toggleInwardSourceFields()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900">
+              <option value="farmer">Farmer Deposit</option>
+              <option value="market">Market Purchase (Own Stock)</option>
+            </select>
+          </div>
+        </div>
         
         <!-- Farmer Select with Inline Quick-Add -->
-        <div>
+        <div id="inward-farmer-wrap">
           <div class="flex items-center justify-between mb-1">
             <label for="inward-farmer" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
               Farmer *
@@ -835,6 +1001,22 @@
           <select id="inward-farmer" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
             <option value="" disabled selected>-- Select Farmer --</option>
           </select>
+        </div>
+
+        <!-- Market Purchase Source Details (Hidden when Farmer Deposit) -->
+        <div id="inward-market-wrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-2xl bg-cyan-50/70 border border-cyan-200">
+          <div>
+            <label for="inward-purchase-source" class="block text-[11px] font-bold text-cyan-950 uppercase tracking-wider mb-1">
+              Bought From (Market / Seller) *
+            </label>
+            <input type="text" id="inward-purchase-source" placeholder="e.g. Sedam APMC Tender / Trader" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white text-slate-900">
+          </div>
+          <div>
+            <label for="inward-purchase-rate" class="block text-[11px] font-bold text-cyan-950 uppercase tracking-wider mb-1">
+              Purchase Rate ₹ / Qtl (Optional)
+            </label>
+            <input type="number" min="0" step="0.5" id="inward-purchase-rate" placeholder="e.g. 6800" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-white text-slate-900">
+          </div>
         </div>
 
         <!-- Commodity Select with Inline Quick-Add -->
@@ -1443,14 +1625,44 @@
           </div>
         </div>
 
-        <!-- Row 2: Farmer & Commodity -->
+        <!-- Row 1B: Shop / Yard & Source Type -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label for="edit-lot-farmer" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Farmer *</label>
-              <button type="button" onclick="app.openFarmerModal('edit-lot-farmer')" class="text-[11px] text-brand-700 font-bold hover:underline">+ Add</button>
+              <label for="edit-lot-shop" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Current Shop / Yard *</label>
+              <button type="button" onclick="app.openShopModal('edit-lot-shop')" class="text-[11px] text-brand-700 font-bold hover:underline">+ Add</button>
             </div>
-            <select id="edit-lot-farmer" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900"></select>
+            <select id="edit-lot-shop" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900"></select>
+          </div>
+          <div>
+            <label for="edit-lot-source-type" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Stock Source *</label>
+            <select id="edit-lot-source-type" onchange="app.toggleEditLotSections()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900">
+              <option value="farmer">Farmer Deposit</option>
+              <option value="market">Market Purchase (Own Stock)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Row 2: Farmer (or Market Purchase) & Commodity -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <div id="edit-lot-farmer-wrap">
+              <div class="flex items-center justify-between mb-1">
+                <label for="edit-lot-farmer" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Farmer *</label>
+                <button type="button" onclick="app.openFarmerModal('edit-lot-farmer')" class="text-[11px] text-brand-700 font-bold hover:underline">+ Add</button>
+              </div>
+              <select id="edit-lot-farmer" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900"></select>
+            </div>
+            <div id="edit-lot-market-wrap" class="hidden space-y-2 p-2.5 rounded-xl bg-cyan-50/70 border border-cyan-200">
+              <div>
+                <label for="edit-lot-purchase-source" class="block text-[11px] font-bold text-cyan-950 uppercase mb-0.5">Bought From *</label>
+                <input type="text" id="edit-lot-purchase-source" placeholder="Market / Auction / Seller" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white text-slate-900">
+              </div>
+              <div>
+                <label for="edit-lot-purchase-rate" class="block text-[11px] font-bold text-cyan-950 uppercase mb-0.5">Purchase Rate ₹/Qtl</label>
+                <input type="number" min="0" step="0.5" id="edit-lot-purchase-rate" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
+              </div>
+            </div>
           </div>
           <div>
             <div class="flex items-center justify-between mb-1">
@@ -1585,12 +1797,22 @@
           </div>
         </div>
 
-        <div>
-          <label for="edit-shoplot-status" class="block text-xs font-bold text-slate-700 uppercase mb-1">Status *</label>
-          <select id="edit-shoplot-status" onchange="app.toggleEditShopLotSaleSection()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900">
-            <option value="Weighed (Not Sold)">Weighed (Not Sold)</option>
-            <option value="Sold">Sold</option>
-          </select>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="edit-shoplot-shop" class="block text-xs font-bold text-slate-700 uppercase mb-1">Current Shop / Yard *</label>
+            <select id="edit-shoplot-shop" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900"></select>
+          </div>
+          <div>
+            <label for="edit-shoplot-location" class="block text-xs font-bold text-slate-700 uppercase mb-1">Storage Location</label>
+            <select id="edit-shoplot-location" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900"></select>
+          </div>
+          <div>
+            <label for="edit-shoplot-status" class="block text-xs font-bold text-slate-700 uppercase mb-1">Status *</label>
+            <select id="edit-shoplot-status" onchange="app.toggleEditShopLotSaleSection()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900">
+              <option value="Weighed (Not Sold)">Weighed (Not Sold)</option>
+              <option value="Sold">Sold</option>
+            </select>
+          </div>
         </div>
 
         <div id="edit-shoplot-sale-section" class="hidden p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
@@ -1630,6 +1852,250 @@
     </div>
   </div>
 
-  <script src="script.js?v=5.0"></script>
+  <!-- ========================================== -->
+  <!-- MODAL: INTER-SHOP / GODOWN STOCK TRANSFER  -->
+  <!-- ========================================== -->
+  <div id="modal-transfer" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Transfer Stock Between Shops / Godown</h3>
+          <p class="text-xs text-slate-500">Move produce between <strong>MC Patil Traders (Sedam)</strong>, <strong>Patil & Co. (Kalaburagi)</strong>, and <strong>Godown / Warehouses</strong></p>
+        </div>
+        <button onclick="app.closeModal('modal-transfer')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-transfer" onsubmit="app.handleTransferSubmit(event)" class="space-y-4">
+        <div>
+          <label for="transfer-source-ref" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Select Stock Lot to Move *</label>
+          <select id="transfer-source-ref" onchange="app.handleTransferSourceSelect()" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900"></select>
+        </div>
+
+        <div id="transfer-source-info" class="hidden p-3 bg-cyan-50/70 border border-cyan-200 rounded-xl text-xs grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div>
+            <span class="text-slate-500 block">Current Shop</span>
+            <span id="transfer-cur-shop" class="font-bold text-cyan-950">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Current Storage</span>
+            <span id="transfer-cur-loc" class="font-bold text-slate-800">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Commodity</span>
+            <span id="transfer-cur-comm" class="font-bold text-slate-800">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Available Bags</span>
+            <span id="transfer-cur-avail" class="font-bold text-indigo-800 font-mono">0 Bags</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="transfer-to-shop" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Destination Shop / Godown *</label>
+              <button type="button" onclick="app.openShopModal('transfer-to-shop')" class="text-[11px] text-brand-700 font-bold hover:underline">+ Add</button>
+            </div>
+            <select id="transfer-to-shop" onchange="app.syncDefaultLocationForShop('transfer-to-shop', 'transfer-to-location')" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900"></select>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-1">
+              <label for="transfer-to-location" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Destination Storage / Warehouse *</label>
+              <button type="button" onclick="app.openLocationModal('transfer-to-location')" class="text-[11px] text-brand-700 font-bold hover:underline">+ Add</button>
+            </div>
+            <select id="transfer-to-location" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="transfer-bags" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Bags to Move *</label>
+            <input type="number" step="0.5" min="0.5" id="transfer-bags" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+          <div>
+            <label for="transfer-datetime" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Transfer Date & Time *</label>
+            <input type="datetime-local" id="transfer-datetime" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+          <div>
+            <label for="transfer-vehicle" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Vehicle / Transport #</label>
+            <input type="text" id="transfer-vehicle" placeholder="e.g. KA-32-B-1234" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold uppercase bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="transfer-reason" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Transfer Reason *</label>
+            <select id="transfer-reason" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+              <option value="Better Rate in Destination APMC">Better Rate in Destination APMC</option>
+              <option value="Shop Space Full - Move to Godown / Warehouse">Shop Space Full — Move to Godown / Warehouse</option>
+              <option value="Bring Stock from Godown to Shop for Sale">Bring Stock from Godown to Shop for Sale</option>
+              <option value="Inter-Shop Balancing / Order">Inter-Shop Balancing / Order</option>
+            </select>
+          </div>
+          <div>
+            <label for="transfer-notes" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Driver / Rate Notes</label>
+            <input type="text" id="transfer-notes" placeholder="e.g. Kalaburagi rate ₹300/Qtl higher" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button type="button" onclick="app.closeModal('modal-transfer')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold shadow-sm">Confirm Stock Transfer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: EDIT TRANSFER RECORD (ALL COLUMNS)  -->
+  <!-- ========================================== -->
+  <div id="modal-edit-transfer" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Edit Transfer Entry (All Columns)</h3>
+          <p class="text-xs text-slate-500">Update transfer date, destination shop/warehouse, reason, bags, vehicle, or notes</p>
+        </div>
+        <button onclick="app.closeModal('modal-edit-transfer')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-edit-transfer" onsubmit="app.handleEditTransferSubmit(event)" class="space-y-4">
+        <input type="hidden" id="edit-transfer-id">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-transfer-no" class="block text-xs font-bold text-slate-700 uppercase mb-1">Transfer # *</label>
+            <input type="text" id="edit-transfer-no" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold uppercase bg-slate-50 text-slate-900">
+          </div>
+          <div>
+            <label for="edit-transfer-datetime" class="block text-xs font-bold text-slate-700 uppercase mb-1">Date & Time *</label>
+            <input type="datetime-local" id="edit-transfer-datetime" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 text-slate-900">
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-transfer-from-shop" class="block text-xs font-bold text-slate-700 uppercase mb-1">From Shop / Yard *</label>
+            <select id="edit-transfer-from-shop" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 text-slate-900"></select>
+          </div>
+          <div>
+            <label for="edit-transfer-to-shop" class="block text-xs font-bold text-slate-700 uppercase mb-1">To Shop / Godown *</label>
+            <select id="edit-transfer-to-shop" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 text-slate-900"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-transfer-from-loc" class="block text-xs font-bold text-slate-700 uppercase mb-1">From Storage</label>
+            <select id="edit-transfer-from-loc" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 text-slate-900"></select>
+          </div>
+          <div>
+            <label for="edit-transfer-to-loc" class="block text-xs font-bold text-slate-700 uppercase mb-1">To Storage / Warehouse</label>
+            <select id="edit-transfer-to-loc" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 text-slate-900"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label for="edit-transfer-bags" class="block text-xs font-bold text-slate-700 uppercase mb-1">Bags Moved *</label>
+            <input type="number" step="0.5" min="0.5" id="edit-transfer-bags" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 text-slate-900">
+          </div>
+          <div>
+            <label for="edit-transfer-vehicle" class="block text-xs font-bold text-slate-700 uppercase mb-1">Vehicle #</label>
+            <input type="text" id="edit-transfer-vehicle" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold uppercase bg-slate-50 text-slate-900">
+          </div>
+          <div>
+            <label for="edit-transfer-reason" class="block text-xs font-bold text-slate-700 uppercase mb-1">Reason *</label>
+            <input type="text" id="edit-transfer-reason" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 text-slate-900">
+          </div>
+        </div>
+        <div>
+          <label for="edit-transfer-notes" class="block text-xs font-bold text-slate-700 uppercase mb-1">Notes / Remarks</label>
+          <input type="text" id="edit-transfer-notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 text-slate-900">
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <button type="button" onclick="app.deleteTransferFromModal()" class="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Delete Transfer
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="app.closeModal('modal-edit-transfer')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">Save Changes</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: LOT MOVEMENT TIMELINE & PATH        -->
+  <!-- ========================================== -->
+  <div id="modal-movement-history" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 id="movement-modal-title" class="text-base font-extrabold text-slate-900">Stock Movement Trail</h3>
+          <p id="movement-modal-sub" class="text-xs text-slate-500">Step-by-step path from origin to current shop/godown</p>
+        </div>
+        <button onclick="app.closeModal('modal-movement-history')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="movement-timeline-body" class="space-y-3 max-h-96 overflow-y-auto pr-1">
+        <!-- Rendered by JS -->
+      </div>
+      <div class="pt-2 border-t border-slate-100 flex justify-end">
+        <button type="button" onclick="app.closeModal('modal-movement-history')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: PRINTABLE INTER-SHOP TRANSFER SLIP  -->
+  <!-- ========================================== -->
+  <div id="modal-transfer-slip" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-base font-extrabold text-slate-900">Inter-Shop / Godown Stock Transfer Challan</h3>
+        <button onclick="app.closeModal('modal-transfer-slip')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="transfer-slip-print-area" class="print-target p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs space-y-3 font-sans"></div>
+      <div class="pt-2 flex items-center justify-end gap-2">
+        <button type="button" onclick="app.closeModal('modal-transfer-slip')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Close</button>
+        <button type="button" onclick="window.print()" class="px-5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print Challan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MASTER MODAL: ADD / EDIT SHOP OR GODOWN    -->
+  <!-- ========================================== -->
+  <div id="modal-shop" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+        <h3 id="modal-shop-title" class="text-base font-extrabold text-slate-900">Add Shop / Godown / Warehouse</h3>
+        <button onclick="app.closeModal('modal-shop')" class="text-slate-400 hover:text-slate-600 p-1"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form id="form-master-shop" onsubmit="app.handleSaveShop(event)" class="space-y-3">
+        <input type="hidden" id="shop-edit-id">
+        <div>
+          <label for="shop-input-name" class="block text-xs font-bold text-slate-700 uppercase mb-1">Shop / Warehouse Name *</label>
+          <input type="text" id="shop-input-name" required placeholder="e.g. MC Patil Traders" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+        </div>
+        <div>
+          <label for="shop-input-city" class="block text-xs font-bold text-slate-700 uppercase mb-1">Market / APMC City *</label>
+          <input type="text" id="shop-input-city" required placeholder="e.g. Sedam APMC / Kalaburagi APMC" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+        </div>
+        <div>
+          <label for="shop-input-type" class="block text-xs font-bold text-slate-700 uppercase mb-1">Type *</label>
+          <select id="shop-input-type" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900">
+            <option value="Shop">APMC Shop</option>
+            <option value="Godown">Godown</option>
+            <option value="Warehouse">External Warehouse</option>
+          </select>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button type="button" onclick="app.closeModal('modal-shop')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">Save Shop / Warehouse</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js?v=6.0"></script>
 </body>
 </html>

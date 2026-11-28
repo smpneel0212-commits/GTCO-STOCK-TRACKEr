@@ -18,9 +18,23 @@
     storageKey: 'gtco_auth_session_v1'
   };
 
-  const STORAGE_KEY = 'gtco_stock_tracker_v5';
+  const STORAGE_KEY = 'gtco_stock_tracker_v6';
+  const LEGACY_STORAGE_KEY_V5 = 'gtco_stock_tracker_v5';
   const LEGACY_STORAGE_KEY_V4 = 'gtco_stock_tracker_v4';
   const LEGACY_STORAGE_KEY_V3 = 'gtco_stock_tracker_v3';
+
+  const STANDARD_ESTABLISHMENTS = [
+    { id: 'shop_mc', name: 'MC Patil Traders', city: 'Sedam APMC Yard', shortName: 'MC Patil (Sedam)', type: 'Shop' },
+    { id: 'shop_pc', name: 'Patil and Company', city: 'Kalaburagi APMC Yard', shortName: 'Patil & Co. (Kalaburagi)', type: 'Shop' },
+    { id: 'shop_gd', name: 'Main Godown', city: 'Godown / Overflow Reserve', shortName: 'Main Godown', type: 'Godown' }
+  ];
+
+  const STANDARD_LOCATIONS = [
+    { id: 'loc_mc_floor', name: 'MC Patil Traders - Sedam Shop Floor', desc: 'Sedam APMC Yard Shop Floor' },
+    { id: 'loc_pc_floor', name: 'Patil and Company - Kalaburagi Shop Floor', desc: 'Kalaburagi APMC Yard Shop Floor' },
+    { id: 'loc_main_godown', name: 'Main Godown (Reserve Storage)', desc: 'Primary godown for extra stock when shop is full' },
+    { id: 'loc_ext_warehouse', name: 'External Warehouse', desc: 'Third-party / overflow warehouse storage' }
+  ];
 
   // Standard APMC Master Reference (available via "Load Standard Commodities")
   const STANDARD_APMC_COMMODITIES = [
@@ -39,6 +53,7 @@
       this.currentMasterTab = 'farmers';
       this.filters = {
         text: '',
+        shopId: '',
         farmerId: '',
         commodityId: '',
         buyerId: '',
@@ -50,26 +65,120 @@
       this.editingBillKey = null;
     }
 
+    ensureStateDefaults(state) {
+      if (!state.inwardLots) state.inwardLots = [];
+      if (!state.outwardDispatches) state.outwardDispatches = [];
+      if (!state.stockTransfers) state.stockTransfers = [];
+      if (!state.looseConversions) state.looseConversions = [];
+      if (!state.shopStockLots) state.shopStockLots = [];
+      if (!state.sales) state.sales = [];
+      if (!state.masters) state.masters = {};
+      if (!state.masters.farmers) state.masters.farmers = [];
+      if (!state.masters.commodities) state.masters.commodities = JSON.parse(JSON.stringify(STANDARD_APMC_COMMODITIES));
+      if (!state.masters.buyers) state.masters.buyers = [];
+
+      if (!Array.isArray(state.masters.shops) || state.masters.shops.length === 0) {
+        state.masters.shops = JSON.parse(JSON.stringify(STANDARD_ESTABLISHMENTS));
+      } else {
+        STANDARD_ESTABLISHMENTS.forEach(std => {
+          if (!state.masters.shops.some(s => s.id === std.id)) {
+            state.masters.shops.push({ ...std });
+          }
+        });
+      }
+
+      if (!Array.isArray(state.masters.locations) || state.masters.locations.length === 0) {
+        state.masters.locations = JSON.parse(JSON.stringify(STANDARD_LOCATIONS));
+      }
+
+      const defaultShopId = state.masters.shops[0] ? state.masters.shops[0].id : 'shop_mc';
+      const defaultLocId = state.masters.locations[0] ? state.masters.locations[0].id : 'loc_mc_floor';
+
+      state.inwardLots.forEach(l => {
+        if (!l.currentShopId) l.currentShopId = l.shopId || defaultShopId;
+        if (!l.originShopId) l.originShopId = l.currentShopId;
+        if (!l.sourceType) l.sourceType = l.farmerId ? 'farmer' : 'market';
+        if (!l.locationId) l.locationId = defaultLocId;
+        if (!Array.isArray(l.movementHistory) || l.movementHistory.length === 0) {
+          l.movementHistory = [{
+            id: `mv_init_${l.lotId}`,
+            dateTime: l.arrivalDateTime || '',
+            action: l.sourceType === 'market' ? 'Market Purchase' : 'Farmer Arrival',
+            fromShopId: '',
+            fromLocationId: '',
+            toShopId: l.originShopId,
+            toLocationId: l.locationId,
+            bags: l.unweighedBags || 0,
+            reason: l.sourceType === 'market' ? (l.purchaseSource || 'Own Market Purchase') : 'Farmer Inward',
+            vehicleNo: '',
+            notes: ''
+          }];
+        }
+      });
+
+      state.shopStockLots.forEach(sl => {
+        if (!sl.shopId) sl.shopId = defaultShopId;
+        if (!sl.originShopId) sl.originShopId = sl.shopId;
+        if (!sl.locationId) sl.locationId = defaultLocId;
+        if (!Array.isArray(sl.movementHistory) || sl.movementHistory.length === 0) {
+          sl.movementHistory = [{
+            id: `mv_init_${sl.id}`,
+            dateTime: sl.dateTime || '',
+            action: 'Converted 50kg Loose',
+            fromShopId: '',
+            fromLocationId: '',
+            toShopId: sl.originShopId,
+            toLocationId: sl.locationId,
+            bags: sl.bags || 0,
+            reason: 'Shop Owner 50 kg Bag Conversion',
+            vehicleNo: '',
+            notes: ''
+          }];
+        }
+      });
+
+      state.sales.forEach(s => {
+        if (!s.shopId) s.shopId = defaultShopId;
+        if (!s.sourceType) s.sourceType = s.ownerType === 'shop' ? 'shop' : (s.farmerId ? 'farmer' : 'market');
+      });
+
+      state.outwardDispatches.forEach(o => {
+        if (!o.shopId) o.shopId = defaultShopId;
+      });
+
+      return state;
+    }
+
     loadState() {
-      const savedV5 = localStorage.getItem(STORAGE_KEY);
-      if (savedV5) {
+      const savedV6 = localStorage.getItem(STORAGE_KEY);
+      if (savedV6) {
         try {
-          const parsed = JSON.parse(savedV5);
+          const parsed = JSON.parse(savedV6);
           if (parsed && Array.isArray(parsed.inwardLots)) {
-            if (!parsed.outwardDispatches) parsed.outwardDispatches = [];
-            if (!parsed.looseConversions) parsed.looseConversions = [];
-            if (!parsed.shopStockLots) parsed.shopStockLots = [];
-            if (!parsed.sales) parsed.sales = [];
-            if (!parsed.masters) parsed.masters = { farmers: [], commodities: [], locations: [], buyers: [] };
-            return parsed;
+            return this.ensureStateDefaults(parsed);
           }
         } catch (e) {
-          console.error('Failed to parse v5 storage', e);
+          console.error('Failed to parse v6 storage', e);
         }
       }
 
-      // Preserve user's Master Directories (Farmers, Commodities, Locations, Buyers) if upgrading,
-      // while clearing all operational entries as requested ("Delete all the entries").
+      // Migrate v5 -> v6 preserving both masters and any user-entered v5 operational data
+      const savedV5 = localStorage.getItem(LEGACY_STORAGE_KEY_V5);
+      if (savedV5) {
+        try {
+          const v5 = JSON.parse(savedV5);
+          if (v5 && Array.isArray(v5.inwardLots)) {
+            v5.schemaVersion = 6;
+            const migrated = this.ensureStateDefaults(v5);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
+          }
+        } catch (e) {
+          console.warn('Could not migrate v5 storage', e);
+        }
+      }
+
+      // Preserve user's Master Directories if upgrading from v4/v3 while starting operational entries empty
       let preservedMasters = null;
       for (const oldKey of [LEGACY_STORAGE_KEY_V4, LEGACY_STORAGE_KEY_V3]) {
         const oldRaw = localStorage.getItem(oldKey);
@@ -86,20 +195,22 @@
         }
       }
 
-      const freshState = {
-        schemaVersion: 5,
+      const freshState = this.ensureStateDefaults({
+        schemaVersion: 6,
         inwardLots: [],
         outwardDispatches: [],
+        stockTransfers: [],
         sales: [],
         looseConversions: [],
         shopStockLots: [],
         masters: preservedMasters || {
           farmers: [],
           commodities: JSON.parse(JSON.stringify(STANDARD_APMC_COMMODITIES)),
-          locations: [],
-          buyers: []
+          locations: JSON.parse(JSON.stringify(STANDARD_LOCATIONS)),
+          buyers: [],
+          shops: JSON.parse(JSON.stringify(STANDARD_ESTABLISHMENTS))
         }
-      };
+      });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(freshState));
       return freshState;
     }
@@ -109,11 +220,12 @@
     }
 
     clearAllEntries() {
-      if (!confirm('Delete ALL entries (Inward Lots, Weighed Stock, Shop Stock, Loose Stock, Outward Dispatches, and Sales)? Your Master lists (Farmers, Commodities, Buyers) will be preserved.')) {
+      if (!confirm('Delete ALL entries (Inward Lots, Market Purchases, Transfers, Weighed Stock, Shop Stock, Loose Stock, Outward Dispatches, and Sales)? Your Master lists (Farmers, Commodities, Shops, Locations, Buyers) will be preserved.')) {
         return;
       }
       this.state.inwardLots = [];
       this.state.outwardDispatches = [];
+      this.state.stockTransfers = [];
       this.state.sales = [];
       this.state.looseConversions = [];
       this.state.shopStockLots = [];
@@ -311,8 +423,13 @@
       if (!selectId) return;
       this.populateInwardDropdowns();
       this.populateEditLotDropdowns();
+      this.populateEditShopLotDropdowns();
       this.populateBuyerDropdown('sell-buyer');
       this.populateBuyerDropdown('edit-shoplot-buyer');
+      const transShop = document.getElementById('transfer-to-shop');
+      const transLoc = document.getElementById('transfer-to-location');
+      if (transShop) this.populateEntitySelect('transfer-to-shop', this.state.masters.shops, s => `${s.name} (${s.city})`, '-- Select Destination Shop / Godown --');
+      if (transLoc) this.populateEntitySelect('transfer-to-location', this.state.masters.locations, l => l.name, '-- Select Storage / Warehouse --');
       const select = document.getElementById(selectId);
       if (select) {
         select.value = createdId;
@@ -558,6 +675,69 @@
       this.renderAll();
     }
 
+    openShopModal(target = false) {
+      document.getElementById('form-master-shop').reset();
+      document.getElementById('shop-edit-id').value = '';
+      document.getElementById('modal-shop-title').textContent = 'Add Shop / Godown / Warehouse';
+      this.quickAddTargetId = this.resolveQuickAddTarget(target, 'inward-shop');
+      this.openModal('modal-shop');
+    }
+
+    editShop(id) {
+      const shop = (this.state.masters.shops || []).find(s => s.id === id);
+      if (!shop) return;
+      document.getElementById('shop-edit-id').value = shop.id;
+      document.getElementById('shop-input-name').value = shop.name;
+      document.getElementById('shop-input-city').value = shop.city || '';
+      document.getElementById('shop-input-type').value = shop.type || 'Shop';
+      document.getElementById('modal-shop-title').textContent = 'Edit Shop / Godown';
+      this.openModal('modal-shop');
+    }
+
+    handleSaveShop(e) {
+      e.preventDefault();
+      const id = document.getElementById('shop-edit-id').value || this.generateId('shop');
+      const name = document.getElementById('shop-input-name').value.trim();
+      const city = document.getElementById('shop-input-city').value.trim();
+      const type = document.getElementById('shop-input-type').value || 'Shop';
+      const cityShort = city.split(' ')[0] || type;
+      const shortName = name.length > 16 ? `${name.split(' ').slice(0, 2).join(' ')} (${cityShort})` : `${name} (${cityShort})`;
+
+      const existingIndex = (this.state.masters.shops || []).findIndex(s => s.id === id);
+      const shopObj = { id, name, city, shortName, type };
+      if (!this.state.masters.shops) this.state.masters.shops = [];
+      if (existingIndex >= 0) {
+        this.state.masters.shops[existingIndex] = shopObj;
+      } else {
+        this.state.masters.shops.push(shopObj);
+      }
+
+      this.saveState();
+      this.closeModal('modal-shop');
+      this.populateFilterDropdowns();
+      this.populateInwardDropdowns();
+      this.renderAll();
+      this.applyQuickAddSelection(this.quickAddTargetId, id);
+    }
+
+    deleteShop(id) {
+      if ((this.state.masters.shops || []).length <= 1) {
+        alert('At least one shop / establishment is required.');
+        return;
+      }
+      const shop = this.state.masters.shops.find(s => s.id === id);
+      if (!shop) return;
+      const inUse = this.state.inwardLots.filter(l => l.currentShopId === id).length;
+      if (inUse > 0 && !confirm(`"${shop.name}" currently holds ${inUse} stock lot(s). Remove from list anyway?`)) {
+        return;
+      }
+      this.state.masters.shops = this.state.masters.shops.filter(s => s.id !== id);
+      this.saveState();
+      this.populateFilterDropdowns();
+      this.populateInwardDropdowns();
+      this.renderAll();
+    }
+
     // -------------------------------------------------------------
     // SEQUENCE GENERATORS & STOCK HELPERS
     // -------------------------------------------------------------
@@ -599,6 +779,99 @@
         }
       });
       return `OUT-${year}-${(maxSeq + 1).toString().padStart(4, '0')}`;
+    }
+
+    getNextTransferNo() {
+      const year = new Date().getFullYear();
+      let maxSeq = 0;
+      (this.state.stockTransfers || []).forEach(t => {
+        const match = t.transferNo && t.transferNo.match(/TRN-\d+-(\d+)/);
+        if (match) {
+          const seq = parseInt(match[1], 10);
+          if (seq > maxSeq) maxSeq = seq;
+        }
+      });
+      return `TRN-${year}-${(maxSeq + 1).toString().padStart(4, '0')}`;
+    }
+
+    getNextSplitLotId(baseLotId, items, fieldName) {
+      const cleanBase = baseLotId.replace(/-T\d+$/, '');
+      let n = 1;
+      while (items.some(item => item[fieldName] === `${cleanBase}-T${n}`)) {
+        n++;
+      }
+      return `${cleanBase}-T${n}`;
+    }
+
+    getShop(shopId) {
+      return (this.state.masters.shops || []).find(s => s.id === shopId) || {
+        id: shopId || '',
+        name: 'MC Patil Traders',
+        city: 'Sedam APMC',
+        shortName: 'MC Patil (Sedam)',
+        type: 'Shop'
+      };
+    }
+
+    getShopBadgeHtml(shopId, originShopId = '') {
+      const shop = this.getShop(shopId);
+      let cls = 'bg-emerald-50 text-emerald-800 border-emerald-200';
+      if (shop.id === 'shop_pc' || /kalaburagi|gulbarga/i.test(shop.city || shop.name)) {
+        cls = 'bg-indigo-50 text-indigo-800 border-indigo-200';
+      } else if (shop.type === 'Godown' || shop.type === 'Warehouse' || /godown|warehouse/i.test(shop.name)) {
+        cls = 'bg-amber-50 text-amber-800 border-amber-200';
+      }
+      const movedTag = (originShopId && originShopId !== shop.id)
+        ? `<span class="block text-[10px] text-cyan-700 font-semibold mt-0.5">Moved from: ${this.escape(this.getShop(originShopId).shortName || this.getShop(originShopId).name)}</span>`
+        : '';
+      return `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${cls}">${this.escape(shop.shortName || shop.name)}</span>${movedTag}`;
+    }
+
+    getOwnerDisplay(item) {
+      if (!item) return { name: 'Unknown', sub: '', isShop: false, isMarket: false };
+      if (item.ownerType === 'shop') {
+        return {
+          name: 'SHOP OWNER (50kg Conv.)',
+          sub: this.getShop(item.shopId).shortName || '',
+          isShop: true,
+          isMarket: false
+        };
+      }
+      if (item.sourceType === 'market') {
+        const rateTxt = item.purchaseRatePerQtl > 0 ? `@ ₹${item.purchaseRatePerQtl}/Qtl` : 'Own Stock';
+        return {
+          name: item.purchaseSource ? `MARKET: ${item.purchaseSource}` : 'OWN MARKET PURCHASE',
+          sub: rateTxt,
+          isShop: false,
+          isMarket: true
+        };
+      }
+      const farmer = this.state.masters.farmers.find(f => f.id === item.farmerId);
+      return {
+        name: farmer ? farmer.name : 'Unknown Farmer',
+        sub: farmer ? (farmer.village || '') : '',
+        isShop: false,
+        isMarket: false
+      };
+    }
+
+    appendMovement(targetObj, entry) {
+      if (!targetObj) return;
+      if (!Array.isArray(targetObj.movementHistory)) targetObj.movementHistory = [];
+      targetObj.movementHistory.push({
+        id: entry.id || this.generateId('mv'),
+        dateTime: entry.dateTime || this.getLocalDatetimeNow(),
+        action: entry.action || 'Update',
+        fromShopId: entry.fromShopId || '',
+        fromLocationId: entry.fromLocationId || '',
+        toShopId: entry.toShopId || '',
+        toLocationId: entry.toLocationId || '',
+        bags: entry.bags || 0,
+        reason: entry.reason || '',
+        vehicleNo: entry.vehicleNo || '',
+        refId: entry.refId || '',
+        notes: entry.notes || ''
+      });
     }
 
     getLotOutwardBags(lotId) {
@@ -662,9 +935,18 @@
     }
 
     populateFilterDropdowns() {
+      const shopSelect = document.getElementById('filter-shop');
+      if (shopSelect) {
+        const currentShop = shopSelect.value;
+        shopSelect.innerHTML = `<option value="">🏪 All Shops & Godown</option>` +
+          (this.state.masters.shops || []).map(s => `<option value="${s.id}">${this.escape(s.name)} (${this.escape(s.city)})</option>`).join('');
+        shopSelect.value = currentShop;
+      }
+
       const farmerSelect = document.getElementById('filter-farmer');
       const currentFarmer = farmerSelect.value;
-      farmerSelect.innerHTML = `<option value="">👤 All Farmers (${this.state.masters.farmers.length})</option>` +
+      farmerSelect.innerHTML = `<option value="">👤 All Farmers & Market</option>` +
+        `<option value="__MARKET__">🛒 Market Purchases (Own Stock)</option>` +
         this.state.masters.farmers.map(f => `<option value="${f.id}">${this.escape(f.name)} (${f.village || ''})</option>`).join('');
       farmerSelect.value = currentFarmer;
 
@@ -689,26 +971,51 @@
       locSelect.value = currentLoc;
     }
 
+    syncDefaultLocationForShop(shopSelectId, locSelectId) {
+      const shopEl = document.getElementById(shopSelectId);
+      const locEl = document.getElementById(locSelectId);
+      if (!shopEl || !locEl || (this.state.masters.locations || []).length === 0) return;
+      const sid = shopEl.value;
+      const prefLoc = sid === 'shop_pc' ? 'loc_pc_floor' : (sid === 'shop_gd' ? 'loc_main_godown' : 'loc_mc_floor');
+      locEl.value = this.state.masters.locations.some(l => l.id === prefLoc)
+        ? prefLoc
+        : this.state.masters.locations[0].id;
+    }
+
     populateInwardDropdowns() {
+      this.populateEntitySelect('inward-shop', this.state.masters.shops || [], s => `${s.name} — ${s.city}`, '-- Select Shop / Yard --');
       this.populateEntitySelect('inward-farmer', this.state.masters.farmers, f => `${f.name}${f.village ? ` (${f.village})` : ''}`, '-- Select Farmer --');
       this.populateEntitySelect('inward-commodity', this.state.masters.commodities, c => `${c.name} [${c.localName || c.code}] - ${c.unitKg}kg`, '-- Select Commodity --');
       this.populateEntitySelect('inward-location', this.state.masters.locations, l => l.name, '-- Select Location --');
+
+      const shopSelect = document.getElementById('inward-shop');
+      if (shopSelect && !shopSelect.value) {
+        shopSelect.value = this.filters.shopId || ((this.state.masters.shops || [])[0] ? this.state.masters.shops[0].id : '');
+      }
 
       const commSelect = document.getElementById('inward-commodity');
       const uradComm = this.state.masters.commodities.find(c => c.code === 'UD');
       if (commSelect && !commSelect.value && uradComm) commSelect.value = uradComm.id;
 
       const locSelect = document.getElementById('inward-location');
-      if (locSelect && !locSelect.value && this.state.masters.locations.length > 0) {
-        locSelect.value = this.state.masters.locations[0].id;
+      if (locSelect && !locSelect.value) {
+        this.syncDefaultLocationForShop('inward-shop', 'inward-location');
       }
     }
 
     populateEditLotDropdowns() {
+      this.populateEntitySelect('edit-lot-shop', this.state.masters.shops || [], s => `${s.name} (${s.city})`, '-- Select Shop / Yard --');
       this.populateEntitySelect('edit-lot-farmer', this.state.masters.farmers, f => `${f.name}${f.village ? ` (${f.village})` : ''}`, '-- Select Farmer --');
       this.populateEntitySelect('edit-lot-commodity', this.state.masters.commodities, c => `${c.name} [${c.localName || c.code}] - ${c.unitKg}kg`, '-- Select Commodity --');
       this.populateEntitySelect('edit-lot-location', this.state.masters.locations, l => l.name, '-- Select Location --');
       this.populateBuyerDropdown('edit-lot-buyer');
+    }
+
+    populateEditShopLotDropdowns() {
+      this.populateEntitySelect('edit-shoplot-shop', this.state.masters.shops || [], s => `${s.name} (${s.city})`, '-- Select Shop / Yard --');
+      this.populateEntitySelect('edit-shoplot-location', this.state.masters.locations || [], l => l.name, '-- Select Storage Location --');
+      this.populateEntitySelect('edit-shoplot-commodity', this.state.masters.commodities, c => `${c.name} (${c.code})`, '-- Select Commodity --');
+      this.populateBuyerDropdown('edit-shoplot-buyer');
     }
 
     populateBuyerDropdown(selectId = 'sell-buyer') {
@@ -722,10 +1029,27 @@
     }
 
     // -------------------------------------------------------------
-    // INWARD ENTRY SUBMISSION
+    // INWARD / MARKET PURCHASE SUBMISSION
     // -------------------------------------------------------------
+    toggleInwardSourceFields() {
+      const sourceType = document.getElementById('inward-source-type').value;
+      const farmerWrap = document.getElementById('inward-farmer-wrap');
+      const marketWrap = document.getElementById('inward-market-wrap');
+      const farmerEl = document.getElementById('inward-farmer');
+      const marketEl = document.getElementById('inward-purchase-source');
+
+      const isMarket = sourceType === 'market';
+      if (farmerWrap) farmerWrap.classList.toggle('hidden', isMarket);
+      if (marketWrap) marketWrap.classList.toggle('hidden', !isMarket);
+      if (farmerEl) farmerEl.required = !isMarket;
+      if (marketEl) marketEl.required = isMarket;
+    }
+
     openNewInwardModal() {
       this.populateInwardDropdowns();
+      const sourceEl = document.getElementById('inward-source-type');
+      if (sourceEl) sourceEl.value = 'farmer';
+      this.toggleInwardSourceFields();
       document.getElementById('inward-datetime').value = this.getLocalDatetimeNow();
       this.openModal('modal-inward');
       this.updateInwardLotPreview();
@@ -733,14 +1057,26 @@
 
     handleInwardSubmit(e) {
       e.preventDefault();
-      const farmerId = document.getElementById('inward-farmer').value;
+      const currentShopId = document.getElementById('inward-shop').value;
+      const sourceType = document.getElementById('inward-source-type').value || 'farmer';
+      const farmerId = sourceType === 'farmer' ? document.getElementById('inward-farmer').value : '';
+      const purchaseSource = sourceType === 'market' ? document.getElementById('inward-purchase-source').value.trim() : '';
+      const purchaseRatePerQtl = sourceType === 'market' ? (parseFloat(document.getElementById('inward-purchase-rate').value) || 0) : 0;
       const commodityId = document.getElementById('inward-commodity').value;
       const unweighedBags = parseFloat(document.getElementById('inward-bags').value);
       const arrivalDateTime = document.getElementById('inward-datetime').value;
       const locationId = document.getElementById('inward-location').value;
 
-      if (!farmerId || !commodityId || !locationId || isNaN(unweighedBags) || unweighedBags <= 0) {
+      if (!currentShopId || !commodityId || !locationId || isNaN(unweighedBags) || unweighedBags <= 0) {
         alert('Please fill all mandatory fields properly.');
+        return;
+      }
+      if (sourceType === 'farmer' && !farmerId) {
+        alert('Please select a Farmer.');
+        return;
+      }
+      if (sourceType === 'market' && !purchaseSource) {
+        alert('Please enter where the market purchase was bought from.');
         return;
       }
 
@@ -748,7 +1084,12 @@
       const lotId = this.getNextLotId(commodityId);
       const lotRecord = {
         lotId,
+        originShopId: currentShopId,
+        currentShopId,
+        sourceType,
         farmerId,
+        purchaseSource,
+        purchaseRatePerQtl,
         commodityId,
         unweighedBags,
         arrivalDateTime,
@@ -762,13 +1103,29 @@
         billNumber: '',
         ratePerQtl: 0,
         totalBuyerPayable: 0,
-        soldDateTime: ''
+        soldDateTime: '',
+        movementHistory: [{
+          id: this.generateId('mv'),
+          dateTime: arrivalDateTime,
+          action: sourceType === 'market' ? 'Market Purchase' : 'Farmer Arrival',
+          fromShopId: '',
+          fromLocationId: '',
+          toShopId: currentShopId,
+          toLocationId: locationId,
+          bags: unweighedBags,
+          reason: sourceType === 'market' ? `Bought from: ${purchaseSource}` : 'Farmer brought stock',
+          vehicleNo: '',
+          notes: ''
+        }]
       };
 
       this.state.inwardLots.unshift(lotRecord);
       this.saveState();
       this.closeModal('modal-inward');
       document.getElementById('form-inward').reset();
+      const sourceEl = document.getElementById('inward-source-type');
+      if (sourceEl) sourceEl.value = 'farmer';
+      this.toggleInwardSourceFields();
       this.renderAll();
       this.navigate('inward');
     }
@@ -780,12 +1137,12 @@
       const lot = this.state.inwardLots.find(l => l.lotId === lotId);
       if (!lot) return;
 
-      const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown' };
+      const owner = this.getOwnerDisplay(lot);
       const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown', unitKg: 50 };
 
       document.getElementById('weigh-lot-id').value = lot.lotId;
       document.getElementById('weigh-display-lot').textContent = lot.lotId;
-      document.getElementById('weigh-display-farmer').textContent = farmer.name;
+      document.getElementById('weigh-display-farmer').textContent = owner.name;
       document.getElementById('weigh-display-commodity').textContent = `${comm.name} (${comm.localName || comm.code})`;
       document.getElementById('weigh-display-rawbags').textContent = `${lot.unweighedBags} raw bags`;
 
@@ -863,6 +1220,16 @@
       lot.residualLooseKg = residualLooseKg;
       lot.weighedDateTime = weighedDateTime;
       lot.status = 'Weighed (Not Sold)';
+      this.appendMovement(lot, {
+        dateTime: weighedDateTime,
+        action: 'Weighed Stock',
+        fromShopId: lot.currentShopId,
+        fromLocationId: lot.locationId,
+        toShopId: lot.currentShopId,
+        toLocationId: lot.locationId,
+        bags: weighedBags,
+        reason: `${weighedBags} bags (${unitKg}kg) + ${residualLooseKg}kg loose`
+      });
 
       this.saveState();
       this.closeModal('modal-weigh');
@@ -895,9 +1262,9 @@
       if (targetType === 'farmer') {
         const lot = this.state.inwardLots.find(l => l.lotId === targetId);
         if (!lot) return;
-        const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown' };
+        const owner = this.getOwnerDisplay(lot);
         displayLot = lot.lotId;
-        displayOwner = farmer.name;
+        displayOwner = `${owner.name} • ${this.getShop(lot.currentShopId).shortName}`;
         commodityId = lot.commodityId;
         bags = lot.weighedBags || Math.floor(lot.unweighedBags);
         unitKg = lot.weighUnitKg || 100;
@@ -910,7 +1277,7 @@
         const shopLot = (this.state.shopStockLots || []).find(sl => sl.id === targetId);
         if (!shopLot) return;
         displayLot = shopLot.shopLotId;
-        displayOwner = 'SHOP OWNER (50kg Loose Conv.)';
+        displayOwner = `SHOP OWNER (50kg Loose Conv.) • ${this.getShop(shopLot.shopId).shortName}`;
         commodityId = shopLot.commodityId;
         bags = shopLot.bags;
         unitKg = shopLot.bagSizeKg || 50;
@@ -994,10 +1361,24 @@
         lot.ratePerQtl = ratePerQtl;
         lot.totalBuyerPayable = totalBuyerPayable;
         lot.soldDateTime = soldDateTime;
+        const buyerObj = this.state.masters.buyers.find(b => b.id === buyerId);
+        this.appendMovement(lot, {
+          dateTime: soldDateTime,
+          action: 'Sold to Buyer',
+          fromShopId: lot.currentShopId,
+          fromLocationId: lot.locationId,
+          toShopId: lot.currentShopId,
+          toLocationId: lot.locationId,
+          bags,
+          reason: `Sold to ${buyerObj ? buyerObj.name : 'Buyer'}${billNumber ? ` (Bill #${billNumber})` : ''}`
+        });
 
         // Update or insert corresponding sale record
         const existingSale = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === lot.lotId);
         if (existingSale) {
+          existingSale.shopId = lot.currentShopId;
+          existingSale.sourceType = lot.sourceType || 'farmer';
+          existingSale.purchaseSource = lot.purchaseSource || '';
           existingSale.buyerId = buyerId;
           existingSale.billNumber = billNumber;
           existingSale.dateTime = soldDateTime;
@@ -1011,8 +1392,11 @@
           saleRecord = {
             id: this.generateId('sale'),
             ownerType: 'farmer',
+            shopId: lot.currentShopId,
+            sourceType: lot.sourceType || 'farmer',
+            purchaseSource: lot.purchaseSource || '',
             lotId: lot.lotId,
-            farmerId: lot.farmerId,
+            farmerId: lot.farmerId || '',
             commodityId: lot.commodityId,
             buyerId,
             billNumber,
@@ -1042,6 +1426,7 @@
 
         const existingSale = this.state.sales.find(s => s.ownerType === 'shop' && s.shopLotRefId === shopLot.id);
         if (existingSale) {
+          existingSale.shopId = shopLot.shopId;
           existingSale.buyerId = buyerId;
           existingSale.billNumber = billNumber;
           existingSale.dateTime = soldDateTime;
@@ -1052,6 +1437,7 @@
           saleRecord = {
             id: this.generateId('sale_shop'),
             ownerType: 'shop',
+            shopId: shopLot.shopId,
             shopLotRefId: shopLot.id,
             lotId: shopLot.shopLotId,
             farmerId: '',
@@ -1225,6 +1611,12 @@
       const now = this.getLocalDatetimeNow();
       const shopLotId = this.getNextShopLotId(commodityId);
       const shopLotRecordId = this.generateId('shoplot');
+      const shopSelect = document.getElementById(`conv-shop-select-${commodityId}`);
+      const defaultShopId = (shopSelect && shopSelect.value) || this.filters.shopId || ((this.state.masters.shops || [])[0] ? this.state.masters.shops[0].id : 'shop_mc');
+      const prefLocId = defaultShopId === 'shop_pc' ? 'loc_pc_floor' : (defaultShopId === 'shop_gd' ? 'loc_main_godown' : 'loc_mc_floor');
+      const locationId = (this.state.masters.locations || []).some(l => l.id === prefLocId)
+        ? prefLocId
+        : ((this.state.masters.locations || [])[0] ? this.state.masters.locations[0].id : '');
 
       if (!this.state.looseConversions) this.state.looseConversions = [];
       if (!this.state.shopStockLots) this.state.shopStockLots = [];
@@ -1233,6 +1625,7 @@
         id: this.generateId('conv'),
         dateTime: now,
         commodityId,
+        shopId: defaultShopId,
         bagsConverted: bagsToConvert,
         bagSizeKg: 50,
         kgUsed,
@@ -1243,6 +1636,9 @@
         id: shopLotRecordId,
         shopLotId,
         dateTime: now,
+        shopId: defaultShopId,
+        originShopId: defaultShopId,
+        locationId,
         commodityId,
         bags: bagsToConvert,
         bagSizeKg: 50,
@@ -1252,7 +1648,18 @@
         billNumber: '',
         ratePerQtl: 0,
         totalBuyerPayable: 0,
-        soldDateTime: ''
+        soldDateTime: '',
+        movementHistory: [{
+          id: this.generateId('mv'),
+          dateTime: now,
+          action: 'Converted 50kg Loose',
+          fromShopId: '',
+          fromLocationId: '',
+          toShopId: defaultShopId,
+          toLocationId: locationId,
+          bags: bagsToConvert,
+          reason: `Converted ${kgUsed} kg Shop Owner loose stock into ${bagsToConvert} × 50 kg bags`
+        }]
       });
 
       this.saveState();
@@ -1272,7 +1679,11 @@
       document.getElementById('edit-lot-id').value = lot.lotId;
       document.getElementById('edit-lot-datetime').value = (lot.arrivalDateTime || this.getLocalDatetimeNow()).slice(0, 16);
       document.getElementById('edit-lot-status').value = lot.status || 'Stored (Unweighed)';
+      document.getElementById('edit-lot-shop').value = lot.currentShopId || ((this.state.masters.shops || [])[0] ? this.state.masters.shops[0].id : '');
+      document.getElementById('edit-lot-source-type').value = lot.sourceType || (lot.farmerId ? 'farmer' : 'market');
       document.getElementById('edit-lot-farmer').value = lot.farmerId || '';
+      document.getElementById('edit-lot-purchase-source').value = lot.purchaseSource || '';
+      document.getElementById('edit-lot-purchase-rate').value = lot.purchaseRatePerQtl || '';
       document.getElementById('edit-lot-commodity').value = lot.commodityId || '';
       document.getElementById('edit-lot-raw-bags').value = lot.unweighedBags || 1;
       document.getElementById('edit-lot-location').value = lot.locationId || '';
@@ -1295,9 +1706,20 @@
 
     toggleEditLotSections() {
       const status = document.getElementById('edit-lot-status').value;
+      const sourceType = document.getElementById('edit-lot-source-type').value || 'farmer';
+      const farmerWrap = document.getElementById('edit-lot-farmer-wrap');
+      const marketWrap = document.getElementById('edit-lot-market-wrap');
+      const farmerEl = document.getElementById('edit-lot-farmer');
+      const purchaseSourceEl = document.getElementById('edit-lot-purchase-source');
       const weighSec = document.getElementById('edit-lot-weigh-section');
       const saleSec = document.getElementById('edit-lot-sale-section');
       const buyerEl = document.getElementById('edit-lot-buyer');
+
+      const isMarket = sourceType === 'market';
+      if (farmerWrap) farmerWrap.classList.toggle('hidden', isMarket);
+      if (marketWrap) marketWrap.classList.toggle('hidden', !isMarket);
+      if (farmerEl) farmerEl.required = !isMarket;
+      if (purchaseSourceEl) purchaseSourceEl.required = isMarket;
 
       const showWeigh = status === 'Weighed (Not Sold)' || status === 'Sold';
       const showSale = status === 'Sold';
@@ -1325,13 +1747,25 @@
 
       const arrivalDateTime = document.getElementById('edit-lot-datetime').value;
       const status = document.getElementById('edit-lot-status').value;
-      const farmerId = document.getElementById('edit-lot-farmer').value;
+      const currentShopId = document.getElementById('edit-lot-shop').value;
+      const sourceType = document.getElementById('edit-lot-source-type').value || 'farmer';
+      const farmerId = sourceType === 'farmer' ? document.getElementById('edit-lot-farmer').value : '';
+      const purchaseSource = sourceType === 'market' ? document.getElementById('edit-lot-purchase-source').value.trim() : '';
+      const purchaseRatePerQtl = sourceType === 'market' ? (parseFloat(document.getElementById('edit-lot-purchase-rate').value) || 0) : 0;
       const commodityId = document.getElementById('edit-lot-commodity').value;
       const unweighedBags = parseFloat(document.getElementById('edit-lot-raw-bags').value);
       const locationId = document.getElementById('edit-lot-location').value;
 
-      if (!farmerId || !commodityId || !locationId || isNaN(unweighedBags) || unweighedBags <= 0) {
+      if (!currentShopId || !commodityId || !locationId || isNaN(unweighedBags) || unweighedBags <= 0) {
         alert('Please fill all mandatory fields properly.');
+        return;
+      }
+      if (sourceType === 'farmer' && !farmerId) {
+        alert('Please select a Farmer.');
+        return;
+      }
+      if (sourceType === 'market' && !purchaseSource) {
+        alert('Please enter Bought From source for a Market Purchase.');
         return;
       }
 
@@ -1340,24 +1774,55 @@
         (this.state.outwardDispatches || []).forEach(o => {
           if (o.lotId === origLotId) o.lotId = newLotId;
         });
+        (this.state.stockTransfers || []).forEach(t => {
+          if (t.targetType === 'lot') {
+            if (t.sourceLotId === origLotId) t.sourceLotId = newLotId;
+            if (t.destLotId === origLotId) t.destLotId = newLotId;
+          }
+        });
         this.state.sales.forEach(s => {
           if (s.ownerType === 'farmer' && s.lotId === origLotId) s.lotId = newLotId;
         });
         lot.lotId = newLotId;
       }
 
+      const shopOrLocChanged = lot.currentShopId !== currentShopId || lot.locationId !== locationId;
+      const prevShopId = lot.currentShopId;
+      const prevLocId = lot.locationId;
+
       lot.arrivalDateTime = arrivalDateTime;
+      lot.currentShopId = currentShopId;
+      if (!lot.originShopId) lot.originShopId = currentShopId;
+      lot.sourceType = sourceType;
       lot.farmerId = farmerId;
+      lot.purchaseSource = purchaseSource;
+      lot.purchaseRatePerQtl = purchaseRatePerQtl;
       lot.commodityId = commodityId;
       lot.unweighedBags = unweighedBags;
       lot.locationId = locationId;
       lot.status = status;
 
+      if (shopOrLocChanged) {
+        this.appendMovement(lot, {
+          dateTime: this.getLocalDatetimeNow(),
+          action: 'Location Edited',
+          fromShopId: prevShopId,
+          fromLocationId: prevLocId,
+          toShopId: currentShopId,
+          toLocationId: locationId,
+          bags: lot.weighedBags || lot.unweighedBags,
+          reason: 'Updated via Edit Entry'
+        });
+      }
+
       // Keep outward metadata synced
       (this.state.outwardDispatches || []).forEach(o => {
         if (o.lotId === lot.lotId) {
           o.farmerId = farmerId;
+          o.sourceType = sourceType;
+          o.purchaseSource = purchaseSource;
           o.commodityId = commodityId;
+          o.shopId = currentShopId;
         }
       });
 
@@ -1408,6 +1873,9 @@
 
           const existingSale = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === lot.lotId);
           if (existingSale) {
+            existingSale.shopId = currentShopId;
+            existingSale.sourceType = sourceType;
+            existingSale.purchaseSource = purchaseSource;
             existingSale.farmerId = farmerId;
             existingSale.commodityId = commodityId;
             existingSale.buyerId = buyerId;
@@ -1422,6 +1890,9 @@
             this.state.sales.unshift({
               id: this.generateId('sale'),
               ownerType: 'farmer',
+              shopId: currentShopId,
+              sourceType,
+              purchaseSource,
               lotId: lot.lotId,
               farmerId,
               commodityId,
@@ -1443,33 +1914,30 @@
       this.renderAll();
     }
 
-    deleteLot(lotId) {
-      if (!confirm(`Delete lot "${lotId}" and any linked sale/outward records?`)) return;
+    deleteLot(lotId, skipConfirm = false) {
+      if (!skipConfirm && !confirm(`Delete lot "${lotId}" and any linked sale/outward/transfer records?`)) return false;
       this.state.inwardLots = this.state.inwardLots.filter(l => l.lotId !== lotId);
       this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'farmer' && s.lotId === lotId));
       this.state.outwardDispatches = (this.state.outwardDispatches || []).filter(o => o.lotId !== lotId);
+      this.state.stockTransfers = (this.state.stockTransfers || []).filter(t => !(t.targetType === 'lot' && (t.destLotId === lotId || t.sourceLotId === lotId)));
       this.saveState();
       this.renderAll();
+      return true;
     }
 
     deleteLotFromModal() {
       const origLotId = document.getElementById('edit-lot-orig-id').value;
       if (!origLotId) return;
-      if (!confirm(`Delete lot "${origLotId}" and any linked sale/outward records?`)) return;
-      this.state.inwardLots = this.state.inwardLots.filter(l => l.lotId !== origLotId);
-      this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'farmer' && s.lotId === origLotId));
-      this.state.outwardDispatches = (this.state.outwardDispatches || []).filter(o => o.lotId !== origLotId);
-      this.saveState();
-      this.closeModal('modal-edit-lot');
-      this.renderAll();
+      if (this.deleteLot(origLotId)) {
+        this.closeModal('modal-edit-lot');
+      }
     }
 
     openEditShopLotModal(shopLotRecordId) {
       const sl = (this.state.shopStockLots || []).find(item => item.id === shopLotRecordId);
       if (!sl) return;
 
-      this.populateEntitySelect('edit-shoplot-commodity', this.state.masters.commodities, c => `${c.name} (${c.code})`, '-- Select Commodity --');
-      this.populateBuyerDropdown('edit-shoplot-buyer');
+      this.populateEditShopLotDropdowns();
 
       document.getElementById('edit-shoplot-id').value = sl.id;
       document.getElementById('edit-shoplot-code').value = sl.shopLotId;
@@ -1477,6 +1945,8 @@
       document.getElementById('edit-shoplot-commodity').value = sl.commodityId || '';
       document.getElementById('edit-shoplot-bags').value = sl.bags || 1;
       document.getElementById('edit-shoplot-bagsize').value = sl.bagSizeKg || 50;
+      document.getElementById('edit-shoplot-shop').value = sl.shopId || ((this.state.masters.shops || [])[0] ? this.state.masters.shops[0].id : '');
+      document.getElementById('edit-shoplot-location').value = sl.locationId || '';
       document.getElementById('edit-shoplot-status').value = sl.status || 'Weighed (Not Sold)';
 
       document.getElementById('edit-shoplot-buyer').value = sl.buyerId || '';
@@ -1510,9 +1980,11 @@
       const bags = parseInt(document.getElementById('edit-shoplot-bags').value, 10);
       const bagSizeKg = parseFloat(document.getElementById('edit-shoplot-bagsize').value) || 50;
       const totalKg = Math.round(bags * bagSizeKg * 100) / 100;
+      const shopId = document.getElementById('edit-shoplot-shop').value;
+      const locationId = document.getElementById('edit-shoplot-location').value;
       const status = document.getElementById('edit-shoplot-status').value;
 
-      if (!newShopLotId || !commodityId || isNaN(bags) || bags <= 0) {
+      if (!newShopLotId || !commodityId || !shopId || isNaN(bags) || bags <= 0) {
         alert('Please fill all Shop Stock fields properly.');
         return;
       }
@@ -1522,24 +1994,53 @@
         return;
       }
 
-      // Sync looseConversion record
+      // Sync looseConversion & transfer records
       const conv = (this.state.looseConversions || []).find(c => c.shopLotId === oldShopLotId);
       if (conv) {
         conv.shopLotId = newShopLotId;
         conv.dateTime = dateTime;
         conv.commodityId = commodityId;
+        conv.shopId = shopId;
         conv.bagsConverted = bags;
         conv.bagSizeKg = bagSizeKg;
         conv.kgUsed = totalKg;
       }
+      if (newShopLotId !== oldShopLotId) {
+        (this.state.stockTransfers || []).forEach(t => {
+          if (t.targetType === 'shop') {
+            if (t.sourceLotId === oldShopLotId) t.sourceLotId = newShopLotId;
+            if (t.destLotId === oldShopLotId) t.destLotId = newShopLotId;
+          }
+        });
+      }
+
+      const locChanged = sl.shopId !== shopId || sl.locationId !== locationId;
+      const prevShop = sl.shopId;
+      const prevLoc = sl.locationId;
 
       sl.shopLotId = newShopLotId;
       sl.dateTime = dateTime;
       sl.commodityId = commodityId;
+      sl.shopId = shopId;
+      if (!sl.originShopId) sl.originShopId = shopId;
+      sl.locationId = locationId;
       sl.bags = bags;
       sl.bagSizeKg = bagSizeKg;
       sl.totalKg = totalKg;
       sl.status = status;
+
+      if (locChanged) {
+        this.appendMovement(sl, {
+          dateTime: this.getLocalDatetimeNow(),
+          action: 'Location Edited',
+          fromShopId: prevShop,
+          fromLocationId: prevLoc,
+          toShopId: shopId,
+          toLocationId: locationId,
+          bags,
+          reason: 'Updated via Edit Shop Lot'
+        });
+      }
 
       if (status === 'Weighed (Not Sold)') {
         sl.buyerId = '';
@@ -1567,6 +2068,7 @@
 
         const existingSale = this.state.sales.find(s => s.ownerType === 'shop' && s.shopLotRefId === sl.id);
         if (existingSale) {
+          existingSale.shopId = shopId;
           existingSale.lotId = newShopLotId;
           existingSale.commodityId = commodityId;
           existingSale.buyerId = buyerId;
@@ -1580,6 +2082,7 @@
           this.state.sales.unshift({
             id: this.generateId('sale_shop'),
             ownerType: 'shop',
+            shopId,
             shopLotRefId: sl.id,
             lotId: newShopLotId,
             farmerId: '',
@@ -1656,6 +2159,632 @@
     }
 
     // -------------------------------------------------------------
+    // INTER-SHOP & GODOWN / WAREHOUSE TRANSFERS & MOVEMENT TRACKING
+    // -------------------------------------------------------------
+    getSelectableTransferItems(selectedRef = '') {
+      const options = [];
+      this.state.inwardLots.forEach(l => {
+        const avail = this.getLotAvailableBags(l.lotId);
+        if (avail > 0 || `lot::${l.lotId}` === selectedRef) {
+          const owner = this.getOwnerDisplay(l);
+          const comm = this.state.masters.commodities.find(c => c.id === l.commodityId) || { name: 'Unknown' };
+          const shop = this.getShop(l.currentShopId);
+          options.push({
+            ref: `lot::${l.lotId}`,
+            label: `${l.lotId} (${comm.name}) — ${owner.name} @ ${shop.shortName} [${avail} Bags • ${l.status}]`
+          });
+        }
+      });
+      (this.state.shopStockLots || []).forEach(sl => {
+        if (sl.status === 'Weighed (Not Sold)' || `shop::${sl.id}` === selectedRef) {
+          const comm = this.state.masters.commodities.find(c => c.id === sl.commodityId) || { name: 'Unknown' };
+          const shop = this.getShop(sl.shopId);
+          options.push({
+            ref: `shop::${sl.id}`,
+            label: `${sl.shopLotId} (50kg Shop Conv. ${comm.name}) @ ${shop.shortName} [${sl.bags} Bags]`
+          });
+        }
+      });
+      return options;
+    }
+
+    openTransferModal(preselectedType = '', preselectedId = '') {
+      const refVal = preselectedType && preselectedId ? `${preselectedType}::${preselectedId}` : '';
+      const opts = this.getSelectableTransferItems(refVal);
+      if (opts.length === 0) {
+        alert('No active stock lots available to transfer. Record an Inward entry or Market Purchase first.');
+        return;
+      }
+
+      const sel = document.getElementById('transfer-source-ref');
+      sel.innerHTML = `<option value="" disabled ${!refVal ? 'selected' : ''}>-- Select Lot or 50 kg Shop Batch to Move --</option>` +
+        opts.map(o => `<option value="${o.ref}" ${o.ref === refVal ? 'selected' : ''}>${this.escape(o.label)}</option>`).join('');
+
+      this.populateEntitySelect('transfer-to-shop', this.state.masters.shops || [], s => `${s.name} — ${s.city}`, '-- Select Destination Shop / Godown --');
+      this.populateEntitySelect('transfer-to-location', this.state.masters.locations || [], l => l.name, '-- Select Storage / Warehouse --');
+
+      document.getElementById('transfer-datetime').value = this.getLocalDatetimeNow();
+      document.getElementById('transfer-bags').value = '';
+      document.getElementById('transfer-vehicle').value = '';
+      document.getElementById('transfer-notes').value = '';
+      document.getElementById('transfer-reason').value = 'Better Rate in Destination APMC';
+
+      this.handleTransferSourceSelect();
+      this.openModal('modal-transfer');
+    }
+
+    handleTransferSourceSelect() {
+      const ref = document.getElementById('transfer-source-ref').value;
+      const infoBox = document.getElementById('transfer-source-info');
+      if (!ref || !ref.includes('::')) {
+        if (infoBox) infoBox.classList.add('hidden');
+        return;
+      }
+
+      const [tType, tId] = ref.split('::');
+      let curShopId = '';
+      let curLocId = '';
+      let commId = '';
+      let availBags = 0;
+
+      if (tType === 'lot') {
+        const lot = this.state.inwardLots.find(l => l.lotId === tId);
+        if (!lot) return;
+        curShopId = lot.currentShopId;
+        curLocId = lot.locationId;
+        commId = lot.commodityId;
+        availBags = this.getLotAvailableBags(lot.lotId);
+      } else {
+        const sl = (this.state.shopStockLots || []).find(s => s.id === tId);
+        if (!sl) return;
+        curShopId = sl.shopId;
+        curLocId = sl.locationId;
+        commId = sl.commodityId;
+        availBags = sl.bags || 0;
+      }
+
+      const shop = this.getShop(curShopId);
+      const loc = this.state.masters.locations.find(l => l.id === curLocId) || { name: 'Shop Floor' };
+      const comm = this.state.masters.commodities.find(c => c.id === commId) || { name: 'Unknown' };
+
+      document.getElementById('transfer-cur-shop').textContent = shop.shortName || shop.name;
+      document.getElementById('transfer-cur-loc').textContent = loc.name;
+      document.getElementById('transfer-cur-comm').textContent = comm.name;
+      document.getElementById('transfer-cur-avail').textContent = `${availBags} Bags`;
+
+      const bagsInput = document.getElementById('transfer-bags');
+      bagsInput.max = availBags;
+      bagsInput.value = availBags;
+
+      // Default opposite APMC shop for smooth inter-shop transfer
+      const destShopSel = document.getElementById('transfer-to-shop');
+      const altShop = (this.state.masters.shops || []).find(s => s.id !== curShopId);
+      if (destShopSel && altShop) destShopSel.value = altShop.id;
+
+      const destLocSel = document.getElementById('transfer-to-location');
+      if (destLocSel && destShopSel) {
+        const dId = destShopSel.value;
+        const prefLoc = dId === 'shop_pc' ? 'loc_pc_floor' : (dId === 'shop_gd' ? 'loc_main_godown' : 'loc_mc_floor');
+        if (this.state.masters.locations.some(l => l.id === prefLoc)) {
+          destLocSel.value = prefLoc;
+        } else if (this.state.masters.locations.length > 0) {
+          destLocSel.value = this.state.masters.locations[0].id;
+        }
+      }
+
+      if (infoBox) infoBox.classList.remove('hidden');
+    }
+
+    handleTransferSubmit(e) {
+      e.preventDefault();
+      const ref = document.getElementById('transfer-source-ref').value;
+      if (!ref || !ref.includes('::')) return;
+
+      const [tType, tId] = ref.split('::');
+      const toShopId = document.getElementById('transfer-to-shop').value;
+      const toLocationId = document.getElementById('transfer-to-location').value;
+      const bags = parseFloat(document.getElementById('transfer-bags').value);
+      const dateTime = document.getElementById('transfer-datetime').value;
+      const vehicleNo = document.getElementById('transfer-vehicle').value.trim().toUpperCase();
+      const reason = document.getElementById('transfer-reason').value;
+      const notes = document.getElementById('transfer-notes').value.trim();
+
+      if (!toShopId || !toLocationId || isNaN(bags) || bags <= 0) {
+        alert('Please fill destination shop, storage location, and valid bags to transfer.');
+        return;
+      }
+
+      const transferNo = this.getNextTransferNo();
+      let transferRecord = null;
+
+      if (tType === 'lot') {
+        const lot = this.state.inwardLots.find(l => l.lotId === tId);
+        if (!lot) return;
+        const avail = this.getLotAvailableBags(lot.lotId);
+        if (bags > avail) {
+          alert(`Cannot transfer ${bags} bags. Only ${avail} bags available in ${lot.lotId}.`);
+          return;
+        }
+        if (toShopId === lot.currentShopId && toLocationId === lot.locationId) {
+          alert('Destination Shop and Storage Location must differ from current location.');
+          return;
+        }
+
+        const fromShopId = lot.currentShopId;
+        const fromLocationId = lot.locationId;
+        const baseTotalBags = (lot.status === 'Weighed (Not Sold)' || lot.status === 'Sold') && lot.weighedBags > 0
+          ? lot.weighedBags
+          : lot.unweighedBags;
+        const isSplit = bags < avail || bags < baseTotalBags;
+
+        let destLotId = lot.lotId;
+        if (isSplit) {
+          destLotId = this.getNextSplitLotId(lot.lotId, this.state.inwardLots, 'lotId');
+          const childLot = {
+            lotId: destLotId,
+            parentLotId: lot.lotId,
+            originShopId: lot.originShopId || fromShopId,
+            currentShopId: toShopId,
+            sourceType: lot.sourceType || 'farmer',
+            farmerId: lot.farmerId || '',
+            purchaseSource: lot.purchaseSource || '',
+            purchaseRatePerQtl: lot.purchaseRatePerQtl || 0,
+            commodityId: lot.commodityId,
+            unweighedBags: bags,
+            arrivalDateTime: lot.arrivalDateTime,
+            locationId: toLocationId,
+            status: lot.status === 'Weighed (Not Sold)' ? 'Weighed (Not Sold)' : 'Stored (Unweighed)',
+            weighedBags: lot.status === 'Weighed (Not Sold)' ? bags : 0,
+            weighUnitKg: lot.weighUnitKg || 50,
+            residualLooseKg: 0,
+            weighedDateTime: lot.status === 'Weighed (Not Sold)' ? lot.weighedDateTime : '',
+            buyerId: '',
+            billNumber: '',
+            ratePerQtl: 0,
+            totalBuyerPayable: 0,
+            soldDateTime: '',
+            movementHistory: JSON.parse(JSON.stringify(lot.movementHistory || []))
+          };
+          if (lot.status === 'Weighed (Not Sold)') {
+            lot.weighedBags = Math.max(0, (lot.weighedBags || 0) - bags);
+            lot.unweighedBags = Math.max(lot.weighedBags, (lot.unweighedBags || bags) - bags);
+          } else {
+            lot.unweighedBags = Math.max(0, (lot.unweighedBags || 0) - bags);
+          }
+          this.appendMovement(lot, {
+            dateTime,
+            action: `Split -> ${destLotId}`,
+            fromShopId,
+            fromLocationId,
+            toShopId,
+            toLocationId,
+            bags,
+            reason,
+            vehicleNo,
+            refId: transferNo,
+            notes
+          });
+          this.appendMovement(childLot, {
+            dateTime,
+            action: 'Transferred In (Split)',
+            fromShopId,
+            fromLocationId,
+            toShopId,
+            toLocationId,
+            bags,
+            reason,
+            vehicleNo,
+            refId: transferNo,
+            notes
+          });
+          this.state.inwardLots.unshift(childLot);
+        } else {
+          lot.currentShopId = toShopId;
+          lot.locationId = toLocationId;
+          this.appendMovement(lot, {
+            dateTime,
+            action: 'Transferred',
+            fromShopId,
+            fromLocationId,
+            toShopId,
+            toLocationId,
+            bags,
+            reason,
+            vehicleNo,
+            refId: transferNo,
+            notes
+          });
+        }
+
+        transferRecord = {
+          id: this.generateId('trn'),
+          transferNo,
+          dateTime,
+          targetType: 'lot',
+          sourceLotId: lot.lotId,
+          destLotId,
+          isSplit,
+          commodityId: lot.commodityId,
+          sourceType: lot.sourceType || 'farmer',
+          farmerId: lot.farmerId || '',
+          purchaseSource: lot.purchaseSource || '',
+          fromShopId,
+          fromLocationId,
+          toShopId,
+          toLocationId,
+          bags,
+          reason,
+          vehicleNo,
+          notes
+        };
+      } else {
+        const sl = (this.state.shopStockLots || []).find(item => item.id === tId);
+        if (!sl) return;
+        const avail = sl.bags || 0;
+        if (bags > avail) {
+          alert(`Cannot transfer ${bags} bags. Only ${avail} bags available in ${sl.shopLotId}.`);
+          return;
+        }
+        if (toShopId === sl.shopId && toLocationId === sl.locationId) {
+          alert('Destination Shop and Storage Location must differ from current location.');
+          return;
+        }
+
+        const intBags = Math.floor(bags);
+        if (intBags <= 0 || intBags !== bags) {
+          alert('Shop Owner 50 kg bags must be transferred in whole bags.');
+          return;
+        }
+
+        const fromShopId = sl.shopId;
+        const fromLocationId = sl.locationId;
+        const isSplit = intBags < avail;
+        let destLotId = sl.shopLotId;
+
+        if (isSplit) {
+          destLotId = this.getNextSplitLotId(sl.shopLotId, this.state.shopStockLots, 'shopLotId');
+          const unitSize = sl.bagSizeKg || 50;
+          const childSl = {
+            id: this.generateId('shoplot'),
+            shopLotId: destLotId,
+            parentShopLotId: sl.shopLotId,
+            dateTime: sl.dateTime,
+            shopId: toShopId,
+            originShopId: sl.originShopId || fromShopId,
+            locationId: toLocationId,
+            commodityId: sl.commodityId,
+            bags: intBags,
+            bagSizeKg: unitSize,
+            totalKg: Math.round(intBags * unitSize * 100) / 100,
+            status: 'Weighed (Not Sold)',
+            buyerId: '',
+            billNumber: '',
+            ratePerQtl: 0,
+            totalBuyerPayable: 0,
+            soldDateTime: '',
+            movementHistory: JSON.parse(JSON.stringify(sl.movementHistory || []))
+          };
+          sl.bags = avail - intBags;
+          sl.totalKg = Math.round(sl.bags * unitSize * 100) / 100;
+          this.appendMovement(sl, {
+            dateTime,
+            action: `Split -> ${destLotId}`,
+            fromShopId,
+            fromLocationId,
+            toShopId,
+            toLocationId,
+            bags: intBags,
+            reason,
+            vehicleNo,
+            refId: transferNo,
+            notes
+          });
+          this.appendMovement(childSl, {
+            dateTime,
+            action: 'Transferred In (Split)',
+            fromShopId,
+            fromLocationId,
+            toShopId,
+            toLocationId,
+            bags: intBags,
+            reason,
+            vehicleNo,
+            refId: transferNo,
+            notes
+          });
+          this.state.shopStockLots.unshift(childSl);
+        } else {
+          sl.shopId = toShopId;
+          sl.locationId = toLocationId;
+          this.appendMovement(sl, {
+            dateTime,
+            action: 'Transferred',
+            fromShopId,
+            fromLocationId,
+            toShopId,
+            toLocationId,
+            bags: intBags,
+            reason,
+            vehicleNo,
+            refId: transferNo,
+            notes
+          });
+        }
+
+        transferRecord = {
+          id: this.generateId('trn'),
+          transferNo,
+          dateTime,
+          targetType: 'shop',
+          sourceLotId: sl.shopLotId,
+          destLotId,
+          isSplit,
+          commodityId: sl.commodityId,
+          sourceType: 'shop',
+          farmerId: '',
+          purchaseSource: '',
+          fromShopId,
+          fromLocationId,
+          toShopId,
+          toLocationId,
+          bags: intBags,
+          reason,
+          vehicleNo,
+          notes
+        };
+      }
+
+      if (!this.state.stockTransfers) this.state.stockTransfers = [];
+      this.state.stockTransfers.unshift(transferRecord);
+      this.saveState();
+      this.closeModal('modal-transfer');
+      this.renderAll();
+      this.showTransferSlip(transferRecord);
+    }
+
+    showTransferSlipById(id) {
+      const trn = (this.state.stockTransfers || []).find(t => t.id === id);
+      if (trn) this.showTransferSlip(trn);
+    }
+
+    showTransferSlip(trn) {
+      const fromShop = this.getShop(trn.fromShopId);
+      const toShop = this.getShop(trn.toShopId);
+      const fromLoc = this.state.masters.locations.find(l => l.id === trn.fromLocationId) || { name: 'Shop Floor' };
+      const toLoc = this.state.masters.locations.find(l => l.id === trn.toLocationId) || { name: 'Shop Floor' };
+      const comm = this.state.masters.commodities.find(c => c.id === trn.commodityId) || { name: 'Unknown' };
+      const owner = trn.sourceType === 'shop'
+        ? { name: 'SHOP OWNER (50kg Conv.)' }
+        : this.getOwnerDisplay(trn);
+
+      const html = `
+        <div class="text-center pb-3 border-b border-dashed border-slate-300">
+          <h2 class="text-base font-extrabold text-cyan-900">GTCO INTER-SHOP & GODOWN TRANSFER CHALLAN</h2>
+          <p class="text-[11px] text-slate-500">MC Patil Traders (Sedam) ↔ Patil & Company (Kalaburagi) ↔ Godown</p>
+          <div class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-100 text-cyan-900 border border-cyan-300">
+            Transfer # ${this.escape(trn.transferNo)}
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[11px]">
+          <div><strong class="text-slate-500">Lot ID:</strong> <span class="lot-badge">${this.escape(trn.destLotId)}</span> ${trn.isSplit ? `<span class="text-slate-400">(Split from ${this.escape(trn.sourceLotId)})</span>` : ''}</div>
+          <div class="text-right"><strong class="text-slate-500">Transfer Date:</strong> ${this.formatDateTime(trn.dateTime)}</div>
+          <div><strong class="text-slate-500">Commodity:</strong> ${this.escape(comm.name)}</div>
+          <div class="text-right"><strong class="text-slate-500">Owner:</strong> ${this.escape(owner.name)}</div>
+          <div class="p-2 rounded-lg bg-slate-100 border border-slate-200">
+            <span class="block text-[10px] font-bold text-slate-500 uppercase">From Establishment</span>
+            <strong class="text-slate-900">${this.escape(fromShop.name)}</strong>
+            <span class="block text-[10px] text-slate-600">${this.escape(fromLoc.name)}</span>
+          </div>
+          <div class="p-2 rounded-lg bg-cyan-50 border border-cyan-200">
+            <span class="block text-[10px] font-bold text-cyan-800 uppercase">To Current Location</span>
+            <strong class="text-cyan-950">${this.escape(toShop.name)} (${this.escape(toShop.city)})</strong>
+            <span class="block text-[10px] text-cyan-800">${this.escape(toLoc.name)}</span>
+          </div>
+        </div>
+        <div class="my-2 p-3 bg-cyan-50 border border-cyan-200 rounded-xl text-center">
+          <div class="text-[11px] font-bold text-cyan-900 uppercase">Quantity Moved</div>
+          <div class="text-2xl font-extrabold text-cyan-950 font-mono">${trn.bags} Bags</div>
+          <div class="text-[11px] font-semibold text-slate-700 mt-0.5">Reason: ${this.escape(trn.reason)} ${trn.vehicleNo ? `• Vehicle: ${this.escape(trn.vehicleNo)}` : ''}</div>
+        </div>
+        ${trn.notes ? `<div class="p-2 rounded-lg bg-slate-100 text-[11px] text-slate-600"><strong>Notes:</strong> ${this.escape(trn.notes)}</div>` : ''}
+      `;
+      document.getElementById('transfer-slip-print-area').innerHTML = html;
+      this.openModal('modal-transfer-slip');
+    }
+
+    openEditTransferModal(id) {
+      const trn = (this.state.stockTransfers || []).find(t => t.id === id);
+      if (!trn) return;
+
+      this.populateEntitySelect('edit-transfer-from-shop', this.state.masters.shops || [], s => `${s.name} (${s.city})`, '-- From --');
+      this.populateEntitySelect('edit-transfer-to-shop', this.state.masters.shops || [], s => `${s.name} (${s.city})`, '-- To --');
+      this.populateEntitySelect('edit-transfer-from-loc', this.state.masters.locations || [], l => l.name, '-- From Location --');
+      this.populateEntitySelect('edit-transfer-to-loc', this.state.masters.locations || [], l => l.name, '-- To Location --');
+
+      document.getElementById('edit-transfer-id').value = trn.id;
+      document.getElementById('edit-transfer-no').value = trn.transferNo;
+      document.getElementById('edit-transfer-datetime').value = (trn.dateTime || this.getLocalDatetimeNow()).slice(0, 16);
+      document.getElementById('edit-transfer-from-shop').value = trn.fromShopId || '';
+      document.getElementById('edit-transfer-to-shop').value = trn.toShopId || '';
+      document.getElementById('edit-transfer-from-loc').value = trn.fromLocationId || '';
+      document.getElementById('edit-transfer-to-loc').value = trn.toLocationId || '';
+      document.getElementById('edit-transfer-bags').value = trn.bags || 1;
+      document.getElementById('edit-transfer-vehicle').value = trn.vehicleNo || '';
+      document.getElementById('edit-transfer-reason').value = trn.reason || '';
+      document.getElementById('edit-transfer-notes').value = trn.notes || '';
+
+      this.openModal('modal-edit-transfer');
+    }
+
+    handleEditTransferSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-transfer-id').value;
+      const trn = (this.state.stockTransfers || []).find(t => t.id === id);
+      if (!trn) return;
+
+      const oldTransferNo = trn.transferNo;
+      trn.transferNo = document.getElementById('edit-transfer-no').value.trim().toUpperCase() || oldTransferNo;
+      trn.dateTime = document.getElementById('edit-transfer-datetime').value;
+      trn.fromShopId = document.getElementById('edit-transfer-from-shop').value;
+      trn.toShopId = document.getElementById('edit-transfer-to-shop').value;
+      trn.fromLocationId = document.getElementById('edit-transfer-from-loc').value;
+      trn.toLocationId = document.getElementById('edit-transfer-to-loc').value;
+      trn.bags = parseFloat(document.getElementById('edit-transfer-bags').value) || trn.bags;
+      trn.vehicleNo = document.getElementById('edit-transfer-vehicle').value.trim().toUpperCase();
+      trn.reason = document.getElementById('edit-transfer-reason').value.trim();
+      trn.notes = document.getElementById('edit-transfer-notes').value.trim();
+
+      // Sync destination lot if this is its most recent transfer
+      const targetList = trn.targetType === 'shop' ? (this.state.shopStockLots || []) : this.state.inwardLots;
+      const idKey = trn.targetType === 'shop' ? 'shopLotId' : 'lotId';
+      const destItem = targetList.find(item => item[idKey] === trn.destLotId);
+      if (destItem) {
+        const newerTrn = (this.state.stockTransfers || []).find(other =>
+          other.id !== trn.id && other.targetType === trn.targetType && other.destLotId === trn.destLotId &&
+          (other.dateTime || '') > (trn.dateTime || '')
+        );
+        if (!newerTrn) {
+          if (trn.targetType === 'shop') {
+            destItem.shopId = trn.toShopId;
+          } else {
+            destItem.currentShopId = trn.toShopId;
+          }
+          destItem.locationId = trn.toLocationId;
+        }
+        const mv = (destItem.movementHistory || []).find(m => m.refId === oldTransferNo);
+        if (mv) {
+          mv.refId = trn.transferNo;
+          mv.dateTime = trn.dateTime;
+          mv.fromShopId = trn.fromShopId;
+          mv.toShopId = trn.toShopId;
+          mv.fromLocationId = trn.fromLocationId;
+          mv.toLocationId = trn.toLocationId;
+          mv.bags = trn.bags;
+          mv.reason = trn.reason;
+          mv.vehicleNo = trn.vehicleNo;
+          mv.notes = trn.notes;
+        }
+      }
+
+      this.saveState();
+      this.closeModal('modal-edit-transfer');
+      this.renderAll();
+    }
+
+    deleteTransfer(id) {
+      const trn = (this.state.stockTransfers || []).find(t => t.id === id);
+      if (!trn) return;
+      if (!confirm(`Delete transfer "${trn.transferNo}" (${trn.destLotId}: ${trn.bags} bags)?`)) return;
+
+      if (trn.targetType === 'lot') {
+        const destLot = this.state.inwardLots.find(l => l.lotId === trn.destLotId);
+        if (trn.isSplit) {
+          const srcLot = this.state.inwardLots.find(l => l.lotId === trn.sourceLotId);
+          if (srcLot) {
+            if (destLot && destLot.status === 'Weighed (Not Sold)' && srcLot.status === 'Weighed (Not Sold)') {
+              srcLot.weighedBags = (srcLot.weighedBags || 0) + (trn.bags || 0);
+              srcLot.unweighedBags = Math.max(srcLot.weighedBags, (srcLot.unweighedBags || 0) + (trn.bags || 0));
+            } else {
+              srcLot.unweighedBags = (srcLot.unweighedBags || 0) + (trn.bags || 0);
+            }
+            srcLot.movementHistory = (srcLot.movementHistory || []).filter(m => m.refId !== trn.transferNo);
+          }
+          if (destLot && destLot.status !== 'Sold') {
+            this.state.inwardLots = this.state.inwardLots.filter(l => l.lotId !== trn.destLotId);
+          }
+        } else if (destLot) {
+          destLot.currentShopId = trn.fromShopId;
+          destLot.locationId = trn.fromLocationId;
+          destLot.movementHistory = (destLot.movementHistory || []).filter(m => m.refId !== trn.transferNo);
+        }
+      } else {
+        const destSl = (this.state.shopStockLots || []).find(s => s.shopLotId === trn.destLotId);
+        if (trn.isSplit) {
+          const srcSl = (this.state.shopStockLots || []).find(s => s.shopLotId === trn.sourceLotId);
+          if (srcSl) {
+            srcSl.bags = (srcSl.bags || 0) + (trn.bags || 0);
+            srcSl.totalKg = Math.round(srcSl.bags * (srcSl.bagSizeKg || 50) * 100) / 100;
+            srcSl.movementHistory = (srcSl.movementHistory || []).filter(m => m.refId !== trn.transferNo);
+          }
+          if (destSl && destSl.status !== 'Sold') {
+            this.state.shopStockLots = this.state.shopStockLots.filter(s => s.shopLotId !== trn.destLotId);
+          }
+        } else if (destSl) {
+          destSl.shopId = trn.fromShopId;
+          destSl.locationId = trn.fromLocationId;
+          destSl.movementHistory = (destSl.movementHistory || []).filter(m => m.refId !== trn.transferNo);
+        }
+      }
+
+      this.state.stockTransfers = this.state.stockTransfers.filter(t => t.id !== id);
+      this.saveState();
+      this.renderAll();
+    }
+
+    deleteTransferFromModal() {
+      const id = document.getElementById('edit-transfer-id').value;
+      if (!id) return;
+      this.closeModal('modal-edit-transfer');
+      this.deleteTransfer(id);
+    }
+
+    openMovementHistoryModal(targetType, id) {
+      let item = null;
+      let labelId = id;
+      let curShopId = '';
+      if (targetType === 'shop') {
+        item = (this.state.shopStockLots || []).find(s => s.id === id);
+        if (!item) return;
+        labelId = item.shopLotId;
+        curShopId = item.shopId;
+      } else {
+        item = this.state.inwardLots.find(l => l.lotId === id);
+        if (!item) return;
+        labelId = item.lotId;
+        curShopId = item.currentShopId;
+      }
+
+      const curShop = this.getShop(curShopId);
+      const curLoc = this.state.masters.locations.find(l => l.id === item.locationId) || { name: 'Shop Floor' };
+      const comm = this.state.masters.commodities.find(c => c.id === item.commodityId) || { name: 'Unknown' };
+      const owner = this.getOwnerDisplay(item);
+
+      document.getElementById('movement-modal-title').textContent = `Movement Trail: ${labelId} (${comm.name})`;
+      document.getElementById('movement-modal-sub').innerHTML =
+        `Current Location: <strong>${this.escape(curShop.name)} (${this.escape(curShop.city)})</strong> • ${this.escape(curLoc.name)} • Owner: <strong>${this.escape(owner.name)}</strong>`;
+
+      const trail = item.movementHistory || [];
+      const container = document.getElementById('movement-timeline-body');
+      if (trail.length === 0) {
+        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">No movement events recorded yet.</div>`;
+      } else {
+        container.innerHTML = trail.map((mv, idx) => {
+          const toShop = mv.toShopId ? this.getShop(mv.toShopId) : null;
+          const fromShop = mv.fromShopId ? this.getShop(mv.fromShopId) : null;
+          const toLoc = mv.toLocationId ? this.state.masters.locations.find(l => l.id === mv.toLocationId) : null;
+          const fromLoc = mv.fromLocationId ? this.state.masters.locations.find(l => l.id === mv.fromLocationId) : null;
+          const isLast = idx === trail.length - 1;
+          return `
+            <div class="p-3 rounded-2xl border ${isLast ? 'border-cyan-300 bg-cyan-50/60' : 'border-slate-200 bg-slate-50'} space-y-1">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-extrabold ${isLast ? 'text-cyan-950' : 'text-slate-900'}">${idx + 1}. ${this.escape(mv.action)} ${mv.refId ? `(${this.escape(mv.refId)})` : ''}</span>
+                <span class="text-[11px] font-mono text-slate-500">${this.formatDateTime(mv.dateTime)}</span>
+              </div>
+              <div class="text-xs text-slate-700">
+                ${fromShop ? `<span>${this.escape(fromShop.shortName)}${fromLoc ? ` (${this.escape(fromLoc.name)})` : ''}</span> <span class="mx-1 font-bold text-cyan-700">→</span> ` : ''}
+                ${toShop ? `<strong>${this.escape(toShop.shortName)}${toLoc ? ` — ${this.escape(toLoc.name)}` : ''}</strong>` : ''}
+                ${mv.bags ? ` • <span class="font-mono font-bold">${mv.bags} Bags</span>` : ''}
+              </div>
+              ${mv.reason || mv.vehicleNo || mv.notes ? `<div class="text-[11px] text-slate-500">${this.escape(mv.reason || '')}${mv.vehicleNo ? ` • Truck: ${this.escape(mv.vehicleNo)}` : ''}${mv.notes ? ` • ${this.escape(mv.notes)}` : ''}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+      }
+
+      this.openModal('modal-movement-history');
+    }
+
+    // -------------------------------------------------------------
     // OUTWARD STOCK DISPATCH WORKFLOW (CREATE, EDIT, DELETE)
     // -------------------------------------------------------------
     populateOutwardLotOptions(selectedLotId = '', editingOutwardId = '') {
@@ -1674,13 +2803,14 @@
 
       select.innerHTML = `<option value="" disabled ${!selectedLotId ? 'selected' : ''}>-- Select Available Lot --</option>` +
         lotsWithStock.map(l => {
-          const farmer = this.state.masters.farmers.find(f => f.id === l.farmerId) || { name: 'Unknown' };
+          const owner = this.getOwnerDisplay(l);
+          const shop = this.getShop(l.currentShopId);
           const comm = this.state.masters.commodities.find(c => c.id === l.commodityId) || { name: 'Unknown' };
           let avail = this.getLotAvailableBags(l.lotId);
           if (editingOutward && editingOutward.lotId === l.lotId) {
             avail += (parseFloat(editingOutward.bags) || 0);
           }
-          return `<option value="${l.lotId}" ${l.lotId === selectedLotId ? 'selected' : ''}>Lot ${l.lotId} - ${farmer.name} (${comm.name}) - ${avail} Bags in Store</option>`;
+          return `<option value="${l.lotId}" ${l.lotId === selectedLotId ? 'selected' : ''}>Lot ${l.lotId} [${shop.shortName}] - ${owner.name} (${comm.name}) - ${avail} Bags</option>`;
         }).join('');
       return true;
     }
@@ -1740,14 +2870,14 @@
         return;
       }
 
-      const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown' };
+      const owner = this.getOwnerDisplay(lot);
       const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown' };
       let avail = this.getLotAvailableBags(lot.lotId);
       if (editingOutward && editingOutward.lotId === lot.lotId) {
         avail += (parseFloat(editingOutward.bags) || 0);
       }
 
-      document.getElementById('outward-info-farmer').textContent = farmer.name;
+      document.getElementById('outward-info-farmer').textContent = `${owner.name} (${this.getShop(lot.currentShopId).shortName})`;
       document.getElementById('outward-info-commodity').textContent = comm.name;
       document.getElementById('outward-info-available').textContent = `${avail} Bags`;
 
@@ -1793,7 +2923,10 @@
         editingOutward.gatePassNo = gatePassNo;
         editingOutward.dateTime = dateTime;
         editingOutward.lotId = lotId;
-        editingOutward.farmerId = lot.farmerId;
+        editingOutward.shopId = lot.currentShopId;
+        editingOutward.sourceType = lot.sourceType || 'farmer';
+        editingOutward.purchaseSource = lot.purchaseSource || '';
+        editingOutward.farmerId = lot.farmerId || '';
         editingOutward.commodityId = lot.commodityId;
         editingOutward.bags = bags;
         editingOutward.type = type;
@@ -1807,7 +2940,10 @@
           gatePassNo,
           dateTime,
           lotId,
-          farmerId: lot.farmerId,
+          shopId: lot.currentShopId,
+          sourceType: lot.sourceType || 'farmer',
+          purchaseSource: lot.purchaseSource || '',
+          farmerId: lot.farmerId || '',
           commodityId: lot.commodityId,
           bags,
           type,
@@ -1817,6 +2953,19 @@
         };
         if (!this.state.outwardDispatches) this.state.outwardDispatches = [];
         this.state.outwardDispatches.unshift(savedRecord);
+        this.appendMovement(lot, {
+          dateTime,
+          action: 'Outward Dispatch',
+          fromShopId: lot.currentShopId,
+          fromLocationId: lot.locationId,
+          toShopId: '',
+          toLocationId: '',
+          bags,
+          reason: `${type} -> ${receiver}`,
+          vehicleNo,
+          refId: gatePassNo,
+          notes
+        });
       }
 
       this.saveState();
@@ -1835,13 +2984,14 @@
     }
 
     showOutwardSlip(outward) {
-      const farmer = this.state.masters.farmers.find(f => f.id === outward.farmerId) || { name: 'Unknown' };
+      const owner = this.getOwnerDisplay(outward);
+      const shop = this.getShop(outward.shopId);
       const comm = this.state.masters.commodities.find(c => c.id === outward.commodityId) || { name: 'Unknown' };
 
       const html = `
         <div class="text-center pb-3 border-b border-dashed border-slate-300">
-          <h2 class="text-base font-extrabold text-amber-800">GTCO AGRO COMMODITY GODOWN</h2>
-          <p class="text-[11px] text-slate-500">APMC Market Yard - Main Gate Store & Godown</p>
+          <h2 class="text-base font-extrabold text-amber-800">${this.escape(shop.name.toUpperCase())}</h2>
+          <p class="text-[11px] text-slate-500">${this.escape(shop.city)} — Outward Gate Store & Godown</p>
           <div class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-100 text-amber-900 border border-amber-300">
             Official Outward Gate Pass / Delivery Challan
           </div>
@@ -1852,7 +3002,7 @@
           <div class="text-right"><strong class="text-slate-500">Date:</strong> ${this.formatDateTime(outward.dateTime)}</div>
           <div><strong class="text-slate-500">Source Lot ID:</strong> <span class="lot-badge">${outward.lotId}</span></div>
           <div class="text-right"><strong class="text-slate-500">Dispatch Purpose:</strong> <span class="font-bold">${outward.type}</span></div>
-          <div><strong class="text-slate-500">Farmer:</strong> <span class="font-bold">${this.escape(farmer.name)}</span></div>
+          <div><strong class="text-slate-500">Owner / Source:</strong> <span class="font-bold">${this.escape(owner.name)}</span></div>
           <div class="text-right"><strong class="text-slate-500">Commodity:</strong> ${this.escape(comm.name)} (${comm.localName || comm.code})</div>
           <div><strong class="text-slate-500">Dispatched To:</strong> <span class="font-bold text-slate-900">${this.escape(outward.receiver)}</span></div>
           <div class="text-right"><strong class="text-slate-500">Vehicle / Truck #:</strong> <span class="font-mono font-bold uppercase">${this.escape(outward.vehicleNo)}</span></div>
@@ -1900,9 +3050,8 @@
 
     showInvoiceSlip(sale) {
       const isShopSale = sale.ownerType === 'shop';
-      const farmer = isShopSale
-        ? { name: 'SHOP OWNER (Loose Conv.)', village: 'APMC Shop Stock' }
-        : (this.state.masters.farmers.find(f => f.id === sale.farmerId) || { name: 'Unknown', village: '' });
+      const owner = this.getOwnerDisplay(sale);
+      const shop = this.getShop(sale.shopId);
       const buyer = this.state.masters.buyers.find(b => b.id === sale.buyerId) || { name: 'Not Assigned' };
       const comm = this.state.masters.commodities.find(c => c.id === sale.commodityId) || { name: 'Unknown', unitKg: 100 };
       const unitKg = sale.bagSizeKg || comm.unitKg || 100;
@@ -1912,8 +3061,8 @@
 
       const html = `
         <div class="text-center pb-3 border-b border-dashed border-slate-300">
-          <h2 class="text-base font-extrabold text-brand-800">GTCO AGRO COMMODITY TRADING CO.</h2>
-          <p class="text-[11px] text-slate-500">APMC Commission Agent / Arhatiya - Shop No. 14</p>
+          <h2 class="text-base font-extrabold text-brand-800">${this.escape(shop.name.toUpperCase())}</h2>
+          <p class="text-[11px] text-slate-500">${this.escape(shop.city)} — Commission Agent & Commodity Merchant</p>
           <div class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-200 text-slate-800">
             Sauda Chitthi / APMC Sale & Bill Verification
           </div>
@@ -1924,7 +3073,7 @@
           <div class="text-right"><strong class="text-slate-500">Sale Date:</strong> ${this.formatDateTime(sale.dateTime)}</div>
           <div><strong class="text-slate-500">Sold To (Buyer):</strong> <span class="font-bold text-emerald-800">${this.escape(buyer.name)}</span></div>
           <div class="text-right"><strong class="text-slate-500">Lot ID:</strong> <span class="${isShopSale ? 'shop-lot-badge' : 'lot-badge'}">${this.escape(sale.lotId)}</span></div>
-          <div><strong class="text-slate-500">Seller / Owner:</strong> <span class="font-bold">${this.escape(farmer.name)}</span> ${farmer.village ? `(${this.escape(farmer.village)})` : ''}</div>
+          <div><strong class="text-slate-500">Seller / Owner:</strong> <span class="font-bold">${this.escape(owner.name)}</span> ${owner.sub ? `(${this.escape(owner.sub)})` : ''}</div>
           <div class="text-right"><strong class="text-slate-500">Commodity:</strong> ${this.escape(comm.name)} (${comm.localName || comm.code})</div>
         </div>
 
@@ -1979,6 +3128,8 @@
     // -------------------------------------------------------------
     handleFilterChange() {
       this.filters.text = (document.getElementById('filter-search-text').value || '').toLowerCase().trim();
+      const shopEl = document.getElementById('filter-shop');
+      this.filters.shopId = shopEl ? shopEl.value : '';
       this.filters.farmerId = document.getElementById('filter-farmer').value;
       this.filters.commodityId = document.getElementById('filter-commodity').value;
       const buyerEl = document.getElementById('filter-buyer');
@@ -1987,7 +3138,7 @@
       this.filters.status = document.getElementById('filter-status').value;
 
       const hasActive = Boolean(
-        this.filters.text || this.filters.farmerId || this.filters.commodityId ||
+        this.filters.text || this.filters.shopId || this.filters.farmerId || this.filters.commodityId ||
         this.filters.buyerId || this.filters.locationId || this.filters.status
       );
       const indicator = document.getElementById('active-filter-indicator');
@@ -1998,8 +3149,16 @@
       this.renderAll();
     }
 
+    selectShopFilter(shopId) {
+      const shopEl = document.getElementById('filter-shop');
+      if (shopEl) shopEl.value = shopId || '';
+      this.handleFilterChange();
+    }
+
     resetFilters() {
       document.getElementById('filter-search-text').value = '';
+      const shopEl = document.getElementById('filter-shop');
+      if (shopEl) shopEl.value = '';
       document.getElementById('filter-farmer').value = '';
       document.getElementById('filter-commodity').value = '';
       const buyerEl = document.getElementById('filter-buyer');
@@ -2015,7 +3174,23 @@
       const commodityId = item.commodityId || '';
       const buyerId = item.buyerId || '';
 
-      if (f.farmerId && farmerId !== f.farmerId) return false;
+      if (f.shopId) {
+        if (type === 'lot') {
+          if (item.currentShopId !== f.shopId) return false;
+        } else if (type === 'transfer') {
+          if (item.fromShopId !== f.shopId && item.toShopId !== f.shopId) return false;
+        } else {
+          if (item.shopId !== f.shopId) return false;
+        }
+      }
+
+      if (f.farmerId) {
+        if (f.farmerId === '__MARKET__') {
+          if (item.sourceType !== 'market') return false;
+        } else if (farmerId !== f.farmerId) {
+          return false;
+        }
+      }
       if (f.commodityId && commodityId !== f.commodityId) return false;
       if (f.buyerId && buyerId !== f.buyerId) return false;
 
@@ -2023,32 +3198,47 @@
         if (f.locationId && item.locationId !== f.locationId) return false;
         if (f.status && item.status !== f.status) return false;
       } else if (type === 'shopLot') {
+        if (f.locationId && item.locationId !== f.locationId) return false;
         if (f.status && item.status !== f.status) return false;
       }
 
       if (f.text) {
-        const farmer = this.state.masters.farmers.find(it => it.id === farmerId);
+        const owner = this.getOwnerDisplay(item);
         const comm = this.state.masters.commodities.find(it => it.id === commodityId);
         const buyer = this.state.masters.buyers.find(it => it.id === buyerId);
-        const farmerName = farmer ? `${farmer.name} ${farmer.village || ''}`.toLowerCase() : (type === 'shopLot' || item.ownerType === 'shop' ? 'shop owner' : '');
         const commName = comm ? `${comm.name} ${comm.localName || ''} ${comm.code}`.toLowerCase() : '';
         const buyerName = buyer ? buyer.name.toLowerCase() : '';
-        const lotId = (item.lotId || item.shopLotId || '').toLowerCase();
+        const lotId = (item.lotId || item.shopLotId || item.destLotId || item.sourceLotId || '').toLowerCase();
         const billNo = (item.billNumber || '').toLowerCase();
 
-        let extraMatch = false;
-        if (type === 'lot') {
+        const shopIds = type === 'transfer'
+          ? [item.fromShopId, item.toShopId]
+          : [type === 'lot' ? item.currentShopId : item.shopId, item.originShopId];
+        const shopText = shopIds.filter(Boolean).map(sid => {
+          const s = this.getShop(sid);
+          return `${s.name} ${s.city} ${s.city && /kalaburagi/i.test(s.city) ? 'gulbarga' : ''}`;
+        }).join(' ').toLowerCase();
+
+        let extraMatch = shopText.includes(f.text);
+        if (type === 'lot' || type === 'shopLot') {
           const loc = this.state.masters.locations.find(it => it.id === item.locationId);
           const locName = loc ? loc.name.toLowerCase() : '';
-          extraMatch = locName.includes(f.text);
+          extraMatch = extraMatch || locName.includes(f.text);
         } else if (type === 'outward') {
           const gatePass = (item.gatePassNo || '').toLowerCase();
           const vehicle = (item.vehicleNo || '').toLowerCase();
           const receiver = (item.receiver || '').toLowerCase();
-          extraMatch = gatePass.includes(f.text) || vehicle.includes(f.text) || receiver.includes(f.text);
+          extraMatch = extraMatch || gatePass.includes(f.text) || vehicle.includes(f.text) || receiver.includes(f.text);
+        } else if (type === 'transfer') {
+          const trnNo = (item.transferNo || '').toLowerCase();
+          const reason = (item.reason || '').toLowerCase();
+          const vehicle = (item.vehicleNo || '').toLowerCase();
+          const srcLot = (item.sourceLotId || '').toLowerCase();
+          extraMatch = extraMatch || trnNo.includes(f.text) || reason.includes(f.text) || vehicle.includes(f.text) || srcLot.includes(f.text);
         }
 
-        const matches = farmerName.includes(f.text) || commName.includes(f.text) || buyerName.includes(f.text) ||
+        const ownerStr = `${owner.name} ${owner.sub} ${item.sourceType === 'market' ? 'market purchase own stock' : ''}`.toLowerCase();
+        const matches = ownerStr.includes(f.text) || commName.includes(f.text) || buyerName.includes(f.text) ||
                         lotId.includes(f.text) || billNo.includes(f.text) || extraMatch;
         if (!matches) return false;
       }
@@ -2060,16 +3250,73 @@
     // RENDER FUNCTIONS
     // -------------------------------------------------------------
     renderAll() {
+      this.renderShopSwitcher();
       this.renderKPIs();
       this.renderInwardTable();
       this.renderShopStockView();
+      this.renderTransfersView();
       this.renderOutwardTable();
       this.renderSalesTable();
       this.renderMasterFarmers();
       this.renderMasterCommodities();
       this.renderMasterLocations();
       this.renderMasterBuyers();
+      this.renderMasterShops();
       this.initLucide();
+    }
+
+    renderShopSwitcher() {
+      const container = document.getElementById('shop-switcher-bar');
+      if (!container) return;
+
+      const calcBagsForShop = (shopId = '') => {
+        let rawBags = 0;
+        let weighedBags = 0;
+        this.state.inwardLots.forEach(l => {
+          if (shopId && l.currentShopId !== shopId) return;
+          const avail = this.getLotAvailableBags(l.lotId);
+          if (l.status === 'Stored (Unweighed)') rawBags += avail;
+          else if (l.status === 'Weighed (Not Sold)') weighedBags += avail;
+        });
+        (this.state.shopStockLots || []).forEach(sl => {
+          if (shopId && sl.shopId !== shopId) return;
+          if (sl.status === 'Weighed (Not Sold)') weighedBags += (sl.bags || 0);
+        });
+        return { total: rawBags + weighedBags, rawBags, weighedBags };
+      };
+
+      const allStats = calcBagsForShop('');
+      const shops = this.state.masters.shops || [];
+
+      const renderPill = (id, title, subtitle, stats, colorDot) => {
+        const isActive = (this.filters.shopId || '') === id;
+        return `
+          <button type="button" onclick="app.selectShopFilter('${id}')" id="shop-pill-${id || 'all'}"
+            class="shop-pill text-left p-3.5 rounded-2xl border bg-white ${isActive ? 'active border-brand-600 ring-2 ring-brand-500/20' : 'border-slate-200 hover:border-slate-300'} flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full ${colorDot} flex-shrink-0"></span>
+                <span class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${this.escape(title)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500 truncate mt-0.5">${this.escape(subtitle)}</div>
+            </div>
+            <div class="text-right flex-shrink-0">
+              <div class="text-base font-extrabold font-mono ${isActive ? 'text-brand-800' : 'text-slate-900'}">${stats.total} <span class="text-[10px] font-sans font-semibold text-slate-500">Bags</span></div>
+              <div class="text-[10px] text-slate-500 font-mono">${stats.rawBags} raw • ${stats.weighedBags} wgh</div>
+            </div>
+          </button>
+        `;
+      };
+
+      let html = renderPill('', 'All Shops & Godown', 'Combined live view (Both Shops)', allStats, 'bg-slate-700');
+      shops.forEach(s => {
+        const dot = s.id === 'shop_pc' || /kalaburagi|gulbarga/i.test(s.city)
+          ? 'bg-indigo-600'
+          : (s.type === 'Godown' || s.type === 'Warehouse' ? 'bg-amber-500' : 'bg-emerald-600');
+        html += renderPill(s.id, s.name, s.city, calcBagsForShop(s.id), dot);
+      });
+
+      container.innerHTML = html;
     }
 
     renderKPIs() {
@@ -2138,6 +3385,8 @@
       document.getElementById('badge-shopstock-count').textContent =
         this.state.inwardLots.filter(l => l.status === 'Weighed (Not Sold)').length +
         (this.state.shopStockLots || []).filter(sl => sl.status === 'Weighed (Not Sold)').length;
+      const trnBadge = document.getElementById('badge-transfers-count');
+      if (trnBadge) trnBadge.textContent = (this.state.stockTransfers || []).length;
       document.getElementById('badge-outward-count').textContent = (this.state.outwardDispatches || []).length;
       document.getElementById('badge-sales-count').textContent = this.state.sales.length;
 
@@ -2145,6 +3394,8 @@
       document.getElementById('badge-master-commodities').textContent = this.state.masters.commodities.length;
       document.getElementById('badge-master-locations').textContent = this.state.masters.locations.length;
       document.getElementById('badge-master-buyers').textContent = this.state.masters.buyers.length;
+      const shopsBadge = document.getElementById('badge-master-shops');
+      if (shopsBadge) shopsBadge.textContent = (this.state.masters.shops || []).length;
     }
 
     renderInwardTable() {
@@ -2152,21 +3403,45 @@
       const filtered = this.state.inwardLots.filter(l => this.matchesFilter(l, 'lot'));
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-slate-400">No matching lots found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11" class="text-center py-10 text-slate-400">No matching lots found across MC Patil Traders (Sedam), Patil and Company (Kalaburagi), or Godown.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtered.map(lot => {
-        const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown', village: '' };
+        const owner = this.getOwnerDisplay(lot);
         const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown', localName: '', unitKg: 100 };
-        const loc = this.state.masters.locations.find(l => l.id === lot.locationId) || { name: 'Unknown' };
+        const loc = this.state.masters.locations.find(l => l.id === lot.locationId) || { name: 'Shop Floor' };
         const buyer = lot.buyerId ? (this.state.masters.buyers.find(b => b.id === lot.buyerId) || { name: 'Unknown Buyer' }) : null;
 
         const outwardBags = this.getLotOutwardBags(lot.lotId);
         const inStockBags = this.getLotAvailableBags(lot.lotId);
         const unitKg = lot.weighUnitKg || comm.unitKg || 100;
+        const moveCount = (lot.movementHistory || []).length;
 
-        // Column 6: Weighed (Not Sold)
+        // Current Shop & Location + Trail button
+        const shopLocHtml = `
+          <div class="flex flex-col items-start gap-0.5">
+            ${this.getShopBadgeHtml(lot.currentShopId, lot.originShopId)}
+            <span class="text-[11px] font-semibold text-slate-700">${this.escape(loc.name)}</span>
+            <button type="button" onclick="app.openMovementHistoryModal('lot', '${lot.lotId}')" class="text-[10px] font-bold text-cyan-700 hover:underline inline-flex items-center gap-0.5">
+              <i data-lucide="route" class="w-3 h-3"></i> ${moveCount} step(s)
+            </button>
+          </div>
+        `;
+
+        // Owner (Farmer deposit OR Market Purchase)
+        const ownerHtml = owner.isMarket
+          ? `<div>
+              <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-cyan-100 text-cyan-900 border border-cyan-200 text-[10px] font-extrabold uppercase">Market Buy</span>
+              <span class="block font-bold text-slate-900 text-xs mt-0.5">${this.escape(lot.purchaseSource || 'Own Stock')}</span>
+              ${owner.sub ? `<span class="block text-[10px] text-slate-500 font-mono">${this.escape(owner.sub)}</span>` : ''}
+            </div>`
+          : `<div class="font-bold text-slate-900">
+              ${this.escape(owner.name)}
+              ${owner.sub ? `<span class="block text-[10px] text-slate-400 font-normal">${this.escape(owner.sub)}</span>` : ''}
+            </div>`;
+
+        // Weighed (Not Sold)
         let weighedNotSoldHtml = `<span class="text-slate-300 text-xs">--</span>`;
         if (lot.status === 'Weighed (Not Sold)') {
           weighedNotSoldHtml = `
@@ -2179,7 +3454,7 @@
           `;
         }
 
-        // Column 7: Sold Status & Buyer
+        // Sold Status & Buyer
         let soldBuyerHtml = '';
         if (lot.status === 'Sold') {
           soldBuyerHtml = `
@@ -2197,22 +3472,22 @@
           soldBuyerHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Stored (Unweighed)</span>`;
         }
 
-        // Column 8: Shop Bill No.
+        // Shop Bill No.
         const billHtml = lot.status === 'Sold'
           ? this.renderBillCell(lot.billNumber || '', 'farmer', lot.lotId, 'inw')
           : `<span class="text-slate-300 text-xs">--</span>`;
 
-        // Column 10: Actions (Workflow + All-Column Edit + Delete)
+        // Actions
         let actionHtml = '';
         if (lot.status === 'Stored (Unweighed)') {
           actionHtml += `
-            <button onclick="app.openWeighModal('${lot.lotId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition">
+            <button onclick="app.openWeighModal('${lot.lotId}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition">
               <i data-lucide="scale" class="w-3 h-3"></i> Weigh
             </button>
           `;
         } else if (lot.status === 'Weighed (Not Sold)') {
           actionHtml += `
-            <button onclick="app.openSellModal('farmer', '${lot.lotId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+            <button onclick="app.openSellModal('farmer', '${lot.lotId}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
               <i data-lucide="indian-rupee" class="w-3 h-3"></i> Sell
             </button>
           `;
@@ -2226,6 +3501,9 @@
 
         if (inStockBags > 0) {
           actionHtml += `
+            <button onclick="app.openTransferModal('lot', '${lot.lotId}')" title="Transfer Between Shops / Godown" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition">
+              <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
+            </button>
             <button onclick="app.openNewOutwardModal('${lot.lotId}')" title="Dispatch Outward" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition">
               <i data-lucide="truck" class="w-3 h-3"></i>
             </button>
@@ -2243,20 +3521,21 @@
 
         return `
           <tr class="hover:bg-slate-50/80 transition">
-            <td class="py-3 px-3"><span class="lot-badge">${lot.lotId}</span></td>
-            <td class="py-3 px-3 text-slate-600 text-xs whitespace-nowrap">${this.formatDate(lot.arrivalDateTime)}</td>
-            <td class="py-3 px-3 font-bold text-slate-900">
-              ${this.escape(farmer.name)}
-              ${farmer.village ? `<span class="block text-[10px] text-slate-400 font-normal">${this.escape(farmer.village)}</span>` : ''}
+            <td class="py-3 px-3">
+              <span class="lot-badge">${lot.lotId}</span>
+              ${lot.parentLotId ? `<span class="block text-[10px] text-cyan-700 font-mono mt-0.5">from ${this.escape(lot.parentLotId)}</span>` : ''}
             </td>
+            <td class="py-3 px-3 text-slate-600 text-xs whitespace-nowrap">${this.formatDate(lot.arrivalDateTime)}</td>
+            <td class="py-3 px-3">${shopLocHtml}</td>
+            <td class="py-3 px-3">${ownerHtml}</td>
             <td class="py-3 px-3 font-semibold text-slate-800">${this.escape(comm.name)} <span class="text-slate-400 text-xs">(${comm.localName || ''})</span></td>
             <td class="py-3 px-3 text-center font-bold font-mono text-slate-800">${lot.unweighedBags}</td>
             <td class="py-3 px-3 text-center bg-indigo-50/20">${weighedNotSoldHtml}</td>
             <td class="py-3 px-3 bg-emerald-50/20">${soldBuyerHtml}</td>
             <td class="py-3 px-3">${billHtml}</td>
-            <td class="py-3 px-3 text-center text-xs">
-              <span class="font-semibold text-slate-700 block">${this.escape(loc.name)}</span>
-              <span class="font-mono text-[10px] text-slate-500">Out: ${outwardBags} | Bal: ${inStockBags}</span>
+            <td class="py-3 px-3 text-center text-xs font-mono">
+              <span class="font-bold text-slate-800">${inStockBags} Bal</span>
+              <span class="block text-[10px] text-slate-500">Out: ${outwardBags}</span>
             </td>
             <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">${actionHtml}</td>
           </tr>
@@ -2272,27 +3551,36 @@
       if (farmerBadge) farmerBadge.textContent = `${weighedLots.length} Lot(s) Pending Sale`;
 
       if (weighedLots.length === 0) {
-        farmerWeighedBody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400 text-xs">No farmer weighed stock waiting for sale right now. Weigh an inward lot and choose "Save as Weighed (Not Sold)" to keep it in Shop Stock.</td></tr>`;
+        farmerWeighedBody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400 text-xs">No weighed stock waiting for sale right now. Weigh an inward lot and choose "Save as Weighed (Not Sold)" to keep it in Shop Stock.</td></tr>`;
       } else {
         farmerWeighedBody.innerHTML = weighedLots.map(lot => {
-          const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown', village: '' };
+          const owner = this.getOwnerDisplay(lot);
           const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown' };
-          const loc = this.state.masters.locations.find(l => l.id === lot.locationId) || { name: 'Unknown' };
+          const loc = this.state.masters.locations.find(l => l.id === lot.locationId) || { name: 'Shop Floor' };
           const unitKg = lot.weighUnitKg || 50;
           return `
             <tr class="hover:bg-indigo-50/30 transition">
               <td class="py-3 px-4"><span class="lot-badge">${lot.lotId}</span></td>
               <td class="py-3 px-4 text-xs text-slate-600">${this.formatDateTime(lot.weighedDateTime)}</td>
-              <td class="py-3 px-4 font-bold text-slate-900">${this.escape(farmer.name)} <span class="text-xs font-normal text-slate-400">(${farmer.village})</span></td>
+              <td class="py-3 px-4 font-bold text-slate-900">
+                ${this.escape(owner.name)}
+                ${owner.sub ? `<span class="block text-[10px] font-normal text-slate-400">${this.escape(owner.sub)}</span>` : ''}
+              </td>
               <td class="py-3 px-4 font-semibold">${this.escape(comm.name)}</td>
               <td class="py-3 px-4 text-center">
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
                   ${lot.weighedBags} Bags (${lot.weighedBags * unitKg} kg)
                 </span>
               </td>
-              <td class="py-3 px-4 text-slate-600">${this.escape(loc.name)}</td>
+              <td class="py-3 px-4">
+                ${this.getShopBadgeHtml(lot.currentShopId, lot.originShopId)}
+                <span class="block text-[11px] text-slate-600 mt-0.5">${this.escape(loc.name)}</span>
+              </td>
               <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Weighed — Not Sold</span></td>
               <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                <button onclick="app.openTransferModal('lot', '${lot.lotId}')" title="Transfer Between Shops / Godown" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition">
+                  <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i> Move
+                </button>
                 <button onclick="app.openSellModal('farmer', '${lot.lotId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
                   <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> Sell
                 </button>
@@ -2348,21 +3636,29 @@
               </div>
 
               ${canConvert ? `
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <div class="flex items-center gap-1.5">
-                    <label class="text-[11px] font-bold text-slate-600">50 kg Bags:</label>
-                    <input type="number" id="conv-bags-input-${entry.commodityId}" min="1" max="${entry.convertible50KgBags}" value="${entry.convertible50KgBags}"
-                      class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold text-center bg-white">
-                    <button type="button" onclick="app.convertLooseTo50KgBags('${entry.commodityId}', false)"
-                      class="px-2.5 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-50 text-amber-900 text-xs font-bold transition">
-                      Convert Custom
+                <div class="space-y-2 pt-1">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <label class="text-[11px] font-bold text-slate-600">Pack Into Shop:</label>
+                    <select id="conv-shop-select-${entry.commodityId}" class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold bg-white text-slate-800">
+                      ${(this.state.masters.shops || []).map(s => `<option value="${s.id}" ${s.id === (this.filters.shopId || 'shop_mc') ? 'selected' : ''}>${this.escape(s.name)} (${this.escape(s.city)})</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                      <label class="text-[11px] font-bold text-slate-600">50 kg Bags:</label>
+                      <input type="number" id="conv-bags-input-${entry.commodityId}" min="1" max="${entry.convertible50KgBags}" value="${entry.convertible50KgBags}"
+                        class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold text-center bg-white">
+                      <button type="button" onclick="app.convertLooseTo50KgBags('${entry.commodityId}', false)"
+                        class="px-2.5 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-50 text-amber-900 text-xs font-bold transition">
+                        Convert Custom
+                      </button>
+                    </div>
+                    <button type="button" onclick="app.convertLooseTo50KgBags('${entry.commodityId}', true)"
+                      class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
+                      <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
+                      <span>Convert All (${entry.convertible50KgBags} × 50 kg Bags)</span>
                     </button>
                   </div>
-                  <button type="button" onclick="app.convertLooseTo50KgBags('${entry.commodityId}', true)"
-                    class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
-                    <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
-                    <span>Convert All (${entry.convertible50KgBags} × 50 kg Bags)</span>
-                  </button>
                 </div>
               ` : `
                 <div class="text-xs text-slate-500 font-semibold text-center py-1">
@@ -2382,16 +3678,17 @@
       document.getElementById('shop-loose-source-total-pill').textContent = `${sourceSum} kg Collected (Shop Owner)`;
 
       if (looseLots.length === 0) {
-        sourceBody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">No loose stock entries found.</td></tr>`;
+        sourceBody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400 text-xs">No loose stock entries found.</td></tr>`;
       } else {
         sourceBody.innerHTML = looseLots.map(l => {
-          const farmer = this.state.masters.farmers.find(f => f.id === l.farmerId) || { name: 'Unknown' };
+          const owner = this.getOwnerDisplay(l);
           const comm = this.state.masters.commodities.find(c => c.id === l.commodityId) || { name: 'Unknown' };
           return `
             <tr class="hover:bg-slate-50">
               <td class="py-2 px-3"><span class="lot-badge">${l.lotId}</span></td>
               <td class="py-2 px-3 text-slate-500">${this.formatDate(l.weighedDateTime || l.arrivalDateTime)}</td>
-              <td class="py-2 px-3 text-slate-700 font-semibold">${this.escape(farmer.name)}</td>
+              <td class="py-2 px-3">${this.getShopBadgeHtml(l.currentShopId)}</td>
+              <td class="py-2 px-3 text-slate-700 font-semibold">${this.escape(owner.name)}</td>
               <td class="py-2 px-3">${this.escape(comm.name)}</td>
               <td class="py-2 px-3 text-right"><span class="loose-badge">+ ${l.residualLooseKg} kg</span></td>
               <td class="py-2 px-3 text-right font-bold text-amber-800">
@@ -2412,10 +3709,11 @@
       if (shopBadge) shopBadge.textContent = `${shopLots.length} Converted Batch(es)`;
 
       if (shopLots.length === 0) {
-        shopBody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400 text-xs">No converted 50 kg Shop Stock bags yet. Use "Convert All to 50 kg Bags" above to convert your loose stock!</td></tr>`;
+        shopBody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 text-xs">No converted 50 kg Shop Stock bags yet. Use "Convert All to 50 kg Bags" above to convert your loose stock!</td></tr>`;
       } else {
         shopBody.innerHTML = shopLots.map(sl => {
           const comm = this.state.masters.commodities.find(c => c.id === sl.commodityId) || { name: 'Unknown' };
+          const loc = this.state.masters.locations.find(l => l.id === sl.locationId) || { name: 'Shop Floor' };
           const buyer = sl.buyerId ? (this.state.masters.buyers.find(b => b.id === sl.buyerId) || { name: 'Buyer' }) : null;
 
           const weighedUnsoldCol = sl.status === 'Weighed (Not Sold)'
@@ -2437,7 +3735,10 @@
             : `<span class="text-slate-300 text-xs">--</span>`;
 
           const actionsCol = (sl.status === 'Weighed (Not Sold)'
-            ? `<button onclick="app.openSellModal('shop', '${sl.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+            ? `<button onclick="app.openTransferModal('shop', '${sl.id}')" title="Transfer 50kg Batch" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition">
+                <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
+              </button>
+              <button onclick="app.openSellModal('shop', '${sl.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
                 <i data-lucide="indian-rupee" class="w-3 h-3"></i> Sell
               </button> `
             : '') +
@@ -2452,16 +3753,156 @@
             <tr class="hover:bg-slate-50 transition">
               <td class="py-3 px-4"><span class="shop-lot-badge">${sl.shopLotId}</span></td>
               <td class="py-3 px-4 text-xs text-slate-600">${this.formatDateTime(sl.dateTime)}</td>
+              <td class="py-3 px-4">
+                ${this.getShopBadgeHtml(sl.shopId, sl.originShopId)}
+                <span class="block text-[11px] text-slate-600 mt-0.5">${this.escape(loc.name)}</span>
+              </td>
               <td class="py-3 px-4 font-bold text-amber-900">SHOP OWNER <span class="block text-[10px] text-slate-400 font-normal">Converted Loose</span></td>
               <td class="py-3 px-4 font-semibold">${this.escape(comm.name)}</td>
               <td class="py-3 px-4 text-center bg-indigo-50/20">${weighedUnsoldCol}</td>
               <td class="py-3 px-4 bg-emerald-50/20">${soldBuyerCol}</td>
               <td class="py-3 px-4">${billCol}</td>
-              <td class="py-3 px-4 text-right space-x-1">${actionsCol}</td>
+              <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">${actionsCol}</td>
             </tr>
           `;
         }).join('');
       }
+    }
+
+    renderTransfersView() {
+      // Table 1: Active Current Location Matrix across both shops & godowns
+      const locBody = document.getElementById('transfers-active-locations-body');
+      if (locBody) {
+        const activeRows = [];
+        this.state.inwardLots.filter(l => this.matchesFilter(l, 'lot') && (this.getLotAvailableBags(l.lotId) > 0 || l.status !== 'Sold')).forEach(l => {
+          activeRows.push({
+            targetType: 'lot',
+            refId: l.lotId,
+            code: l.lotId,
+            badgeCls: 'lot-badge',
+            owner: this.getOwnerDisplay(l),
+            commodityId: l.commodityId,
+            originShopId: l.originShopId,
+            currentShopId: l.currentShopId,
+            locationId: l.locationId,
+            bags: this.getLotAvailableBags(l.lotId),
+            status: l.status,
+            trail: l.movementHistory || []
+          });
+        });
+        (this.state.shopStockLots || []).filter(sl => this.matchesFilter(sl, 'shopLot') && sl.status === 'Weighed (Not Sold)').forEach(sl => {
+          activeRows.push({
+            targetType: 'shop',
+            refId: sl.id,
+            code: sl.shopLotId,
+            badgeCls: 'shop-lot-badge',
+            owner: { name: 'SHOP OWNER (50kg)' },
+            commodityId: sl.commodityId,
+            originShopId: sl.originShopId,
+            currentShopId: sl.shopId,
+            locationId: sl.locationId,
+            bags: sl.bags,
+            status: sl.status,
+            trail: sl.movementHistory || []
+          });
+        });
+
+        if (activeRows.length === 0) {
+          locBody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 text-xs">No active stock held right now across Sedam, Kalaburagi, or Godown.</td></tr>`;
+        } else {
+          locBody.innerHTML = activeRows.map(r => {
+            const comm = this.state.masters.commodities.find(c => c.id === r.commodityId) || { name: 'Unknown' };
+            const originShop = this.getShop(r.originShopId || r.currentShopId);
+            const loc = this.state.masters.locations.find(l => l.id === r.locationId) || { name: 'Shop Floor' };
+            const hops = [];
+            r.trail.forEach(mv => {
+              if (mv.toShopId) {
+                const sName = this.getShop(mv.toShopId).shortName;
+                if (hops[hops.length - 1] !== sName) hops.push(sName);
+              }
+            });
+            const routeText = hops.length > 0 ? hops.join(' → ') : this.getShop(r.currentShopId).shortName;
+
+            return `
+              <tr class="hover:bg-cyan-50/20 transition">
+                <td class="py-3 px-4"><span class="${r.badgeCls}">${this.escape(r.code)}</span></td>
+                <td class="py-3 px-4 font-bold text-slate-900 text-xs">${this.escape(r.owner.name)}</td>
+                <td class="py-3 px-4 font-semibold text-xs">${this.escape(comm.name)}</td>
+                <td class="py-3 px-4 text-xs text-slate-600">${this.escape(originShop.shortName)}</td>
+                <td class="py-3 px-4 bg-cyan-50/30">
+                  ${this.getShopBadgeHtml(r.currentShopId)}
+                  <span class="block text-[11px] font-semibold text-slate-700 mt-0.5">${this.escape(loc.name)}</span>
+                </td>
+                <td class="py-3 px-4 text-[11px] font-semibold text-cyan-900">${this.escape(routeText)}</td>
+                <td class="py-3 px-4 text-center font-mono font-bold text-slate-900">${r.bags}</td>
+                <td class="py-3 px-4 text-xs"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">${this.escape(r.status)}</span></td>
+                <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                  <button onclick="app.openMovementHistoryModal('${r.targetType}', '${r.refId}')" class="px-2 py-1 rounded-lg border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 text-xs font-bold inline-flex items-center gap-1">
+                    <i data-lucide="route" class="w-3 h-3"></i> Path
+                  </button>
+                  <button onclick="app.openTransferModal('${r.targetType}', '${r.refId}')" class="px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold inline-flex items-center gap-1">
+                    <i data-lucide="arrow-left-right" class="w-3 h-3"></i> Transfer
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      // Table 2: Transfer History Ledger
+      const tbody = document.getElementById('transfers-table-body');
+      if (!tbody) return;
+      const transfers = (this.state.stockTransfers || []).filter(t => this.matchesFilter(t, 'transfer'));
+      const badge = document.getElementById('transfers-history-badge');
+      if (badge) badge.textContent = `${transfers.length} Transfer(s)`;
+
+      if (transfers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-8 text-slate-400 text-xs">No stock transfers recorded yet. Click "+ Transfer" to move stock between MC Patil Traders (Sedam), Patil & Co. (Kalaburagi), and Godown/Warehouses.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = transfers.map(t => {
+        const comm = this.state.masters.commodities.find(c => c.id === t.commodityId) || { name: 'Unknown' };
+        const fromShop = this.getShop(t.fromShopId);
+        const toShop = this.getShop(t.toShopId);
+        const fromLoc = this.state.masters.locations.find(l => l.id === t.fromLocationId) || { name: '' };
+        const toLoc = this.state.masters.locations.find(l => l.id === t.toLocationId) || { name: '' };
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-3 font-mono font-bold text-cyan-800">${this.escape(t.transferNo)}</td>
+            <td class="py-3 px-3 text-xs text-slate-600 whitespace-nowrap">${this.formatDateTime(t.dateTime)}</td>
+            <td class="py-3 px-3">
+              <span class="lot-badge">${this.escape(t.destLotId)}</span>
+              ${t.isSplit ? `<span class="block text-[10px] text-cyan-700 font-mono mt-0.5">split from ${this.escape(t.sourceLotId)}</span>` : ''}
+            </td>
+            <td class="py-3 px-3 font-semibold text-xs">${this.escape(comm.name)}</td>
+            <td class="py-3 px-3 text-xs">
+              <span class="font-bold text-slate-800 block">${this.escape(fromShop.shortName)}</span>
+              <span class="text-[10px] text-slate-500">${this.escape(fromLoc.name)}</span>
+            </td>
+            <td class="py-3 px-3 text-xs">
+              <span class="font-bold text-cyan-900 block">${this.escape(toShop.shortName)}</span>
+              <span class="text-[10px] text-cyan-700">${this.escape(toLoc.name)}</span>
+            </td>
+            <td class="py-3 px-3 text-center font-mono font-bold text-cyan-800">${t.bags}</td>
+            <td class="py-3 px-3 text-xs text-slate-700">${this.escape(t.reason)}</td>
+            <td class="py-3 px-3 font-mono text-xs uppercase text-slate-700">${this.escape(t.vehicleNo || '--')}</td>
+            <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
+              <button onclick="app.showTransferSlipById('${t.id}')" title="Print Transfer Challan" class="px-2 py-1 rounded-lg border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 font-bold text-xs inline-flex items-center gap-1">
+                <i data-lucide="receipt" class="w-3 h-3"></i> Slip
+              </button>
+              <button onclick="app.openEditTransferModal('${t.id}')" title="Edit All Columns" class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs inline-flex items-center gap-1">
+                <i data-lucide="edit-3" class="w-3 h-3"></i> Edit
+              </button>
+              <button onclick="app.deleteTransfer('${t.id}')" title="Delete Transfer" class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs inline-flex items-center">
+                <i data-lucide="trash-2" class="w-3 h-3"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
     }
 
     renderOutwardTable() {
@@ -2471,11 +3912,11 @@
       if (filtered.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="9" class="text-center py-10 text-slate-400">
+            <td colspan="10" class="text-center py-10 text-slate-400">
               <div class="flex flex-col items-center justify-center gap-2">
                 <i data-lucide="truck" class="w-8 h-8 text-slate-300"></i>
                 <p class="font-semibold text-xs">No outward dispatches recorded yet.</p>
-                <p class="text-[11px] text-slate-400">Click "+ Outward" to dispatch bags from godown to a buyer truck.</p>
+                <p class="text-[11px] text-slate-400">Click "+ Outward" to dispatch bags from shop/godown to a buyer truck.</p>
               </div>
             </td>
           </tr>
@@ -2484,16 +3925,17 @@
       }
 
       tbody.innerHTML = filtered.map(o => {
-        const farmer = this.state.masters.farmers.find(f => f.id === o.farmerId) || { name: 'Unknown' };
+        const owner = this.getOwnerDisplay(o);
         const comm = this.state.masters.commodities.find(c => c.id === o.commodityId) || { name: 'Unknown' };
 
         return `
           <tr class="hover:bg-slate-50/80 transition">
             <td class="py-3 px-4 font-mono font-bold text-amber-800">${o.gatePassNo}</td>
             <td class="py-3 px-4 text-slate-600 text-xs">${this.formatDateTime(o.dateTime)}</td>
+            <td class="py-3 px-4">${this.getShopBadgeHtml(o.shopId)}</td>
             <td class="py-3 px-4"><span class="lot-badge">${o.lotId}</span></td>
             <td class="py-3 px-4">${this.escape(comm.name)}</td>
-            <td class="py-3 px-4 font-bold text-slate-900">${this.escape(farmer.name)}</td>
+            <td class="py-3 px-4 font-bold text-slate-900">${this.escape(owner.name)}</td>
             <td class="py-3 px-4 text-center font-bold font-mono text-amber-700 text-sm">${o.bags} Bags</td>
             <td class="py-3 px-4 font-semibold text-slate-800">${this.escape(o.receiver)}</td>
             <td class="py-3 px-4 font-mono font-bold uppercase text-slate-700">${this.escape(o.vehicleNo)}</td>
@@ -2518,15 +3960,13 @@
       const filtered = this.state.sales.filter(s => this.matchesFilter(s, 'sale'));
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-10 text-slate-400">No matching sales bills found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-slate-400">No matching sales bills found.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtered.map(s => {
         const isShop = s.ownerType === 'shop';
-        const farmer = isShop
-          ? { name: 'SHOP OWNER (50kg Conv.)', village: '' }
-          : (this.state.masters.farmers.find(f => f.id === s.farmerId) || { name: 'Unknown', village: '' });
+        const owner = this.getOwnerDisplay(s);
         const buyer = this.state.masters.buyers.find(b => b.id === s.buyerId) || { name: 'Unknown' };
         const comm = this.state.masters.commodities.find(c => c.id === s.commodityId) || { name: 'Unknown', unitKg: 100 };
         const unitKg = s.bagSizeKg || comm.unitKg || 100;
@@ -2540,10 +3980,11 @@
           <tr class="hover:bg-slate-50/80 transition">
             <td class="py-3 px-4">${this.renderBillCell(s.billNumber || '', 'sale', s.id, 'sal')}</td>
             <td class="py-3 px-4 text-slate-600 text-xs whitespace-nowrap">${this.formatDate(s.dateTime)}</td>
+            <td class="py-3 px-4">${this.getShopBadgeHtml(s.shopId)}</td>
             <td class="py-3 px-4 font-bold text-emerald-800">${this.escape(buyer.name)}</td>
             <td class="py-3 px-4"><span class="${isShop ? 'shop-lot-badge' : 'lot-badge'}">${this.escape(s.lotId)}</span></td>
-            <td class="py-3 px-4 font-bold ${isShop ? 'text-amber-900' : 'text-slate-900'}">
-              ${this.escape(farmer.name)} ${farmer.village ? `<span class="text-slate-400 text-xs font-normal">(${this.escape(farmer.village)})</span>` : ''}
+            <td class="py-3 px-4 font-bold ${isShop ? 'text-amber-900' : (owner.isMarket ? 'text-cyan-900' : 'text-slate-900')}">
+              ${this.escape(owner.name)} ${owner.sub ? `<span class="text-slate-400 text-xs font-normal">(${this.escape(owner.sub)})</span>` : ''}
             </td>
             <td class="py-3 px-4 font-semibold text-slate-800">${this.escape(comm.name)}</td>
             <td class="py-3 px-4 font-bold font-mono text-emerald-800">${s.soldBags} Bags (${unitKg}kg)</td>
@@ -2668,6 +4109,27 @@
       `).join('');
     }
 
+    renderMasterShops() {
+      const tbody = document.getElementById('master-shops-table-body');
+      if (!tbody) return;
+      const shops = this.state.masters.shops || [];
+      if (shops.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="text-center py-8 text-slate-400 text-xs">No shops or godowns defined yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = shops.map(s => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-4 font-bold text-slate-900">${this.escape(s.name)}</td>
+          <td class="py-2.5 px-4 font-semibold text-blue-700">${this.escape(s.city || '--')}</td>
+          <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 border border-slate-200">${this.escape(s.type || 'Shop')}</span></td>
+          <td class="py-2.5 px-4 text-right space-x-1">
+            <button onclick="app.editShop('${s.id}')" class="p-1 text-slate-600 hover:text-brand-700" title="Edit"><i data-lucide="edit" class="w-3.5 h-3.5"></i></button>
+            <button onclick="app.deleteShop('${s.id}')" class="p-1 text-slate-400 hover:text-rose-600" title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
     // -------------------------------------------------------------
     // EXCEL EXPORT (SHEETJS MULTI-SHEET)
     // -------------------------------------------------------------
@@ -2679,18 +4141,24 @@
 
       const wb = XLSX.utils.book_new();
 
-      // Sheet 1: Inward & Stock Lifecycle
+      // Sheet 1: Inward & Stock Lifecycle (Multi-Shop & Current Location)
       const inwardRows = this.state.inwardLots.map(l => {
-        const farmer = this.state.masters.farmers.find(f => f.id === l.farmerId) || { name: 'Unknown', village: '' };
+        const owner = this.getOwnerDisplay(l);
+        const shop = this.getShop(l.currentShopId);
+        const originShop = this.getShop(l.originShopId || l.currentShopId);
         const comm = this.state.masters.commodities.find(c => c.id === l.commodityId) || { name: 'Unknown' };
         const loc = this.state.masters.locations.find(item => item.id === l.locationId) || { name: 'Unknown' };
         const buyer = l.buyerId ? (this.state.masters.buyers.find(b => b.id === l.buyerId) || { name: '' }) : { name: '' };
         const outwardBags = this.getLotOutwardBags(l.lotId);
         return {
           'Lot ID': l.lotId,
+          'Current Shop / Yard': `${shop.name} (${shop.city})`,
+          'Origin Shop / Yard': `${originShop.name} (${originShop.city})`,
+          'Current Storage Location': loc.name,
           'Arrival Date': l.arrivalDateTime,
-          'Farmer': farmer.name,
-          'Village': farmer.village,
+          'Source Type': l.sourceType === 'market' ? 'Market Purchase' : 'Farmer Deposit',
+          'Owner / Farmer / Source': owner.name,
+          'Purchase Rate / Village': owner.sub,
           'Commodity': comm.name,
           'Inward Raw Bags': l.unweighedBags,
           'Status': l.status,
@@ -2701,18 +4169,21 @@
           'Sold To (Buyer)': buyer.name,
           'Shop Bill No.': l.billNumber || '',
           'Outward Dispatched': outwardBags,
-          'In Store': this.getLotAvailableBags(l.lotId),
-          'Location': loc.name
+          'In Store': this.getLotAvailableBags(l.lotId)
         };
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(inwardRows.length ? inwardRows : [{ Info: 'Empty' }]), 'Inward_Stock_Ledger');
 
-      // Sheet 2: Shop Stock (Converted 50 kg Loose Bags + Farmer Weighed Unsold)
+      // Sheet 2: Shop Stock (Converted 50 kg Loose Bags)
       const shopRows = (this.state.shopStockLots || []).map(sl => {
+        const shop = this.getShop(sl.shopId);
+        const loc = this.state.masters.locations.find(item => item.id === sl.locationId) || { name: 'Shop Floor' };
         const comm = this.state.masters.commodities.find(c => c.id === sl.commodityId) || { name: 'Unknown' };
         const buyer = sl.buyerId ? (this.state.masters.buyers.find(b => b.id === sl.buyerId) || { name: '' }) : { name: '' };
         return {
           'Shop Lot ID': sl.shopLotId,
+          'Current Shop / Yard': `${shop.name} (${shop.city})`,
+          'Storage Location': loc.name,
           'Converted Date': sl.dateTime,
           'Owner': 'SHOP OWNER (Loose Conv.)',
           'Commodity': comm.name,
@@ -2725,7 +4196,32 @@
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shopRows.length ? shopRows : [{ Info: 'No shop converted bags' }]), 'Shop_50kg_Converted_Stock');
 
-      // Sheet 3: Shop Owner Loose Summary
+      // Sheet 3: Inter-Shop & Godown Transfers
+      const transferRows = (this.state.stockTransfers || []).map(t => {
+        const fromShop = this.getShop(t.fromShopId);
+        const toShop = this.getShop(t.toShopId);
+        const fromLoc = this.state.masters.locations.find(l => l.id === t.fromLocationId) || { name: '' };
+        const toLoc = this.state.masters.locations.find(l => l.id === t.toLocationId) || { name: '' };
+        const comm = this.state.masters.commodities.find(c => c.id === t.commodityId) || { name: 'Unknown' };
+        return {
+          'Transfer #': t.transferNo,
+          'Date & Time': t.dateTime,
+          'Source Lot ID': t.sourceLotId,
+          'Dest Lot ID': t.destLotId,
+          'Commodity': comm.name,
+          'From Shop': `${fromShop.name} (${fromShop.city})`,
+          'From Location': fromLoc.name,
+          'To Shop / Godown': `${toShop.name} (${toShop.city})`,
+          'To Location / Warehouse': toLoc.name,
+          'Bags Moved': t.bags,
+          'Reason': t.reason,
+          'Vehicle #': t.vehicleNo || '',
+          'Notes': t.notes || ''
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(transferRows.length ? transferRows : [{ Info: 'No transfers recorded' }]), 'InterShop_Godown_Transfers');
+
+      // Sheet 4: Shop Owner Loose Summary
       const poolRows = Object.values(this.getLoosePoolByCommodity()).map(entry => {
         const comm = this.state.masters.commodities.find(c => c.id === entry.commodityId) || { name: 'Unknown' };
         return {
@@ -2739,18 +4235,19 @@
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(poolRows.length ? poolRows : [{ Info: 'Empty' }]), 'Shop_Owner_Loose_Pool');
 
-      // Sheet 4: Sales Ledger
+      // Sheet 5: Sales Ledger
       const salesRows = this.state.sales.map(s => {
-        const isShop = s.ownerType === 'shop';
-        const farmer = isShop ? { name: 'SHOP OWNER', village: '' } : (this.state.masters.farmers.find(f => f.id === s.farmerId) || { name: 'Unknown', village: '' });
+        const shop = this.getShop(s.shopId);
+        const owner = this.getOwnerDisplay(s);
         const buyer = this.state.masters.buyers.find(b => b.id === s.buyerId) || { name: 'Unknown' };
         const comm = this.state.masters.commodities.find(c => c.id === s.commodityId) || { name: 'Unknown' };
         return {
           'Shop Bill No.': s.billNumber || '',
           'Sale Date': s.dateTime,
+          'Sold At Shop': `${shop.name} (${shop.city})`,
           'Sold To (Buyer)': buyer.name,
           'Lot ID': s.lotId,
-          'Seller / Owner': farmer.name,
+          'Seller / Owner': owner.name,
           'Commodity': comm.name,
           'Sold Bags': s.soldBags,
           'Bag Size (kg)': s.bagSizeKg || 100,
@@ -2761,15 +4258,17 @@
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(salesRows.length ? salesRows : [{ Info: 'Empty' }]), 'Sales_Audit_Ledger');
 
-      // Sheet 5: Outward Dispatches
+      // Sheet 6: Outward Dispatches
       const outwardRows = (this.state.outwardDispatches || []).map(o => {
-        const farmer = this.state.masters.farmers.find(f => f.id === o.farmerId) || { name: 'Unknown' };
+        const shop = this.getShop(o.shopId);
+        const owner = this.getOwnerDisplay(o);
         const comm = this.state.masters.commodities.find(c => c.id === o.commodityId) || { name: 'Unknown' };
         return {
           'Gate Pass #': o.gatePassNo,
           'Date': o.dateTime,
+          'Dispatched From Shop': `${shop.name} (${shop.city})`,
           'Lot ID': o.lotId,
-          'Farmer': farmer.name,
+          'Owner / Farmer': owner.name,
           'Commodity': comm.name,
           'Dispatched Bags': o.bags,
           'Purpose': o.type,
