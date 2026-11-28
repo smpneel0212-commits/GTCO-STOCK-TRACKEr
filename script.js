@@ -18,10 +18,11 @@
     storageKey: 'gtco_auth_session_v1'
   };
 
-  const STORAGE_KEY = 'gtco_stock_tracker_v4';
+  const STORAGE_KEY = 'gtco_stock_tracker_v5';
+  const LEGACY_STORAGE_KEY_V4 = 'gtco_stock_tracker_v4';
   const LEGACY_STORAGE_KEY_V3 = 'gtco_stock_tracker_v3';
 
-  // Standard APMC Master Reference
+  // Standard APMC Master Reference (available via "Load Standard Commodities")
   const STANDARD_APMC_COMMODITIES = [
     { id: 'comm_ud', code: 'UD', prefix: 'U', name: 'Black Gram', localName: 'Urad', unitKg: 100 },
     { id: 'comm_tr', code: 'TR', prefix: 'T', name: 'Pigeon Pea', localName: 'Toor / Tuvar', unitKg: 50 },
@@ -30,109 +31,6 @@
     { id: 'comm_jw', code: 'JW', prefix: 'J', name: 'Sorghum', localName: 'Jowar', unitKg: 50 },
     { id: 'comm_sf', code: 'SF', prefix: 'S', name: 'Safflower', localName: 'Kusub', unitKg: 50 }
   ];
-
-  // Official Mandi Farmers Master List
-  const INITIAL_FARMERS = [
-    { id: 'f_smpatil', name: 'SMPATIL', mobile: '', village: 'NEELAHALLI', notes: 'Lead farmer' },
-    { id: 'f_raju_mankar', name: 'RAJU MANKAR', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_baswaraj_sharnaiyya', name: 'BASWARAJ SHARNAIYYA', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_anil_pujari', name: 'ANIL PUJARI', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_devappa_k', name: 'DEVAPPA K', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_beerban_hola', name: 'BEERBAN HOLA', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_sharanu_post', name: 'SHARANU POST', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_siddu_bamnalli', name: 'SIDDU BAMNALLI', mobile: '', village: 'BAMNALLI', notes: '' },
-    { id: 'f_jhangir_saab', name: 'JHANGIR SAAB', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_chandamma_byader', name: 'CHANDAMMA BYADER', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_shankappa_malagi', name: 'SHANKAPPA MALAGI', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_kalappa_madival', name: 'KALAPPA MADIVAL', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_jagadevi_patil', name: 'JAGADEVI POLICE PATIL', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_marthand_pujari', name: 'MARTHAND PUJARI', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_bmpatil', name: 'BMPATIL', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_nagappa_ambanna', name: 'NAGAPPA AMBANNA', mobile: '', village: 'NEELAHALLI', notes: '' },
-    { id: 'f_baswaraj_devar', name: 'BASWARAJ DEVAR', mobile: '', village: 'KOKNALLI', notes: '' },
-    { id: 'f_kashappa_byader', name: 'KASHAPPA BYADER', mobile: '', village: 'NEELAHALLI', notes: '' }
-  ];
-
-  const INITIAL_LOCATIONS = [
-    { id: 'loc_bay_a', name: 'BAY A', desc: 'Main APMC Floor Godown' },
-    { id: 'loc_godown_1', name: 'Godown 1', desc: 'Central Storage Bin' }
-  ];
-
-  const INITIAL_BUYERS = [
-    { id: 'buyer_mandi', name: 'APMC Mandi Traders', contact: 'Rajesh Kumar', license: 'APMC-KA-2026' },
-    { id: 'buyer_shree', name: 'Shree Traders', contact: 'Anand Patil', license: 'APMC-MH-0412' }
-  ];
-
-  // Helper to build initial seeded lot with full lifecycle metadata
-  function buildSeedData() {
-    const soldSpecs = [
-      { lotId: 'U01', date: '2026-09-20T10:00', soldAt: '2026-09-20T16:00', farmerId: 'f_smpatil', raw: 11, bags: 11, loose: 0, loc: 'loc_bay_a', rate: 7500 },
-      { lotId: 'U02', date: '2026-09-22T09:30', soldAt: '2026-09-22T15:30', farmerId: 'f_raju_mankar', raw: 14, bags: 19, loose: 7, loc: 'loc_godown_1', rate: 7500 },
-      { lotId: 'U03', date: '2026-09-22T11:00', soldAt: '', farmerId: 'f_baswaraj_sharnaiyya', raw: 53, bags: 0, loose: 0, loc: 'loc_godown_1', rate: 0, unweighed: true },
-      { lotId: 'U04', date: '2026-09-24T09:15', soldAt: '2026-09-24T14:00', farmerId: 'f_smpatil', raw: 16.5, bags: 17, loose: 39, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U05', date: '2026-09-24T09:30', soldAt: '2026-09-24T14:30', farmerId: 'f_smpatil', raw: 63, bags: 63, loose: 10, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U06', date: '2026-09-24T10:00', soldAt: '2026-09-24T14:45', farmerId: 'f_anil_pujari', raw: 15, bags: 20, loose: 13, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U07', date: '2026-09-24T10:15', soldAt: '2026-09-24T15:00', farmerId: 'f_devappa_k', raw: 7, bags: 9, loose: 5, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U08', date: '2026-09-24T10:30', soldAt: '2026-09-24T15:15', farmerId: 'f_beerban_hola', raw: 5, bags: 6, loose: 1, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U09', date: '2026-09-24T10:45', soldAt: '2026-09-24T15:30', farmerId: 'f_sharanu_post', raw: 7.5, bags: 10, loose: 3, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U10', date: '2026-09-24T11:00', soldAt: '2026-09-24T15:45', farmerId: 'f_siddu_bamnalli', raw: 3, bags: 4, loose: 16, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U11', date: '2026-09-24T11:15', soldAt: '', farmerId: 'f_jhangir_saab', raw: 6, bags: 0, loose: 0, loc: 'loc_godown_1', rate: 0, unweighed: true },
-      { lotId: 'U12', date: '2026-09-24T11:30', soldAt: '2026-09-24T16:00', farmerId: 'f_chandamma_byader', raw: 5, bags: 6, loose: 2, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U13', date: '2026-09-24T11:45', soldAt: '2026-09-24T16:15', farmerId: 'f_shankappa_malagi', raw: 14, bags: 18, loose: 18, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U14', date: '2026-09-24T12:00', soldAt: '2026-09-24T16:30', farmerId: 'f_kalappa_madival', raw: 9, bags: 11, loose: 13, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U15', date: '2026-09-24T12:15', soldAt: '2026-09-24T16:45', farmerId: 'f_jagadevi_patil', raw: 5, bags: 7, loose: 8, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U16', date: '2026-09-24T12:30', soldAt: '', farmerId: 'f_marthand_pujari', raw: 18, bags: 0, loose: 0, loc: 'loc_godown_1', rate: 0, unweighed: true },
-      { lotId: 'U17', date: '2026-09-24T12:45', soldAt: '2026-09-24T17:00', farmerId: 'f_nagappa_ambanna', raw: 8, bags: 8, loose: 25, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U18', date: '2026-09-24T13:00', soldAt: '2026-09-24T17:15', farmerId: 'f_baswaraj_devar', raw: 3, bags: 3, loose: 46, loc: 'loc_godown_1', rate: 7600 },
-      { lotId: 'U19', date: '2026-09-24T13:15', soldAt: '2026-09-24T17:30', farmerId: 'f_kashappa_byader', raw: 1, bags: 1, loose: 23, loc: 'loc_godown_1', rate: 7600 }
-    ];
-
-    const inwardLots = [];
-    const sales = [];
-
-    soldSpecs.forEach((spec, idx) => {
-      const payable = (spec.bags * 100 * spec.rate) / 100;
-      const isUnweighed = Boolean(spec.unweighed);
-      inwardLots.push({
-        lotId: spec.lotId,
-        arrivalDateTime: spec.date,
-        farmerId: spec.farmerId,
-        commodityId: 'comm_ud',
-        unweighedBags: spec.raw,
-        locationId: spec.loc,
-        status: isUnweighed ? 'Stored (Unweighed)' : 'Sold',
-        weighedBags: spec.bags,
-        weighUnitKg: 100,
-        residualLooseKg: spec.loose,
-        weighedDateTime: isUnweighed ? '' : spec.soldAt,
-        buyerId: isUnweighed ? '' : 'buyer_mandi',
-        billNumber: '', // Blank space by default matching user CSV
-        ratePerQtl: spec.rate,
-        totalBuyerPayable: payable,
-        soldDateTime: spec.soldAt
-      });
-
-      if (!isUnweighed) {
-        sales.push({
-          id: `sale_seed_${idx + 1}`,
-          ownerType: 'farmer',
-          lotId: spec.lotId,
-          farmerId: spec.farmerId,
-          commodityId: 'comm_ud',
-          buyerId: 'buyer_mandi',
-          billNumber: '', // Blank space by default matching user CSV
-          dateTime: spec.soldAt,
-          soldBags: spec.bags,
-          bagSizeKg: 100,
-          residualLooseKg: spec.loose,
-          ratePerQtl: spec.rate,
-          totalBuyerPayable: payable
-        });
-      }
-    });
-
-    return { inwardLots, sales };
-  }
 
   class MandiApp {
     constructor() {
@@ -147,128 +45,92 @@
         locationId: '',
         status: ''
       };
-      this.quickAddCallback = null;
+      this.quickAddTargetId = null;
       this.isAuthenticated = false;
       this.editingBillKey = null;
     }
 
     loadState() {
-      const savedV4 = localStorage.getItem(STORAGE_KEY);
-      if (savedV4) {
+      const savedV5 = localStorage.getItem(STORAGE_KEY);
+      if (savedV5) {
         try {
-          const parsed = JSON.parse(savedV4);
+          const parsed = JSON.parse(savedV5);
           if (parsed && Array.isArray(parsed.inwardLots)) {
             if (!parsed.outwardDispatches) parsed.outwardDispatches = [];
             if (!parsed.looseConversions) parsed.looseConversions = [];
             if (!parsed.shopStockLots) parsed.shopStockLots = [];
+            if (!parsed.sales) parsed.sales = [];
+            if (!parsed.masters) parsed.masters = { farmers: [], commodities: [], locations: [], buyers: [] };
             return parsed;
           }
         } catch (e) {
-          console.error('Failed to parse v4 storage', e);
+          console.error('Failed to parse v5 storage', e);
         }
       }
 
-      // Check legacy v3 storage and migrate without losing any user entries
-      const savedV3 = localStorage.getItem(LEGACY_STORAGE_KEY_V3);
-      if (savedV3) {
-        try {
-          const v3 = JSON.parse(savedV3);
-          if (v3 && Array.isArray(v3.inwardLots) && v3.inwardLots.length > 0) {
-            const migrated = this.migrateV3ToV4(v3);
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
-            return migrated;
+      // Preserve user's Master Directories (Farmers, Commodities, Locations, Buyers) if upgrading,
+      // while clearing all operational entries as requested ("Delete all the entries").
+      let preservedMasters = null;
+      for (const oldKey of [LEGACY_STORAGE_KEY_V4, LEGACY_STORAGE_KEY_V3]) {
+        const oldRaw = localStorage.getItem(oldKey);
+        if (oldRaw) {
+          try {
+            const oldParsed = JSON.parse(oldRaw);
+            if (oldParsed && oldParsed.masters) {
+              preservedMasters = oldParsed.masters;
+              break;
+            }
+          } catch (e) {
+            console.warn('Could not read legacy masters', e);
           }
-        } catch (e) {
-          console.error('Failed to migrate v3 storage', e);
         }
       }
 
-      const seed = buildSeedData();
       const freshState = {
-        schemaVersion: 4,
-        inwardLots: seed.inwardLots,
+        schemaVersion: 5,
+        inwardLots: [],
         outwardDispatches: [],
-        sales: seed.sales,
+        sales: [],
         looseConversions: [],
         shopStockLots: [],
-        masters: {
-          farmers: JSON.parse(JSON.stringify(INITIAL_FARMERS)),
+        masters: preservedMasters || {
+          farmers: [],
           commodities: JSON.parse(JSON.stringify(STANDARD_APMC_COMMODITIES)),
-          locations: JSON.parse(JSON.stringify(INITIAL_LOCATIONS)),
-          buyers: JSON.parse(JSON.stringify(INITIAL_BUYERS))
+          locations: [],
+          buyers: []
         }
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(freshState));
       return freshState;
     }
 
-    migrateV3ToV4(v3) {
-      const commodities = (v3.masters && v3.masters.commodities) || STANDARD_APMC_COMMODITIES;
-      const oldSales = Array.isArray(v3.sales) ? v3.sales : [];
-
-      const migratedLots = v3.inwardLots.map(lot => {
-        const comm = commodities.find(c => c.id === lot.commodityId);
-        const unitKg = (comm && comm.unitKg) ? comm.unitKg : 100;
-        const sale = oldSales.find(s => s.lotId === lot.lotId);
-        const isSold = lot.status === 'Weighed & Sold' || lot.status === 'Sold' || Boolean(sale);
-
-        return {
-          lotId: lot.lotId,
-          arrivalDateTime: lot.arrivalDateTime || '',
-          farmerId: lot.farmerId,
-          commodityId: lot.commodityId,
-          unweighedBags: lot.unweighedBags,
-          locationId: lot.locationId,
-          status: isSold ? 'Sold' : (lot.status === 'Weighed (Not Sold)' ? 'Weighed (Not Sold)' : 'Stored (Unweighed)'),
-          weighedBags: sale ? sale.soldBags : (lot.weighedBags || 0),
-          weighUnitKg: lot.weighUnitKg || unitKg,
-          residualLooseKg: sale ? (sale.residualLooseKg || 0) : (lot.residualLooseKg || 0),
-          weighedDateTime: lot.weighedDateTime || (sale ? sale.dateTime : ''),
-          buyerId: sale ? (sale.buyerId || '') : (lot.buyerId || ''),
-          billNumber: sale ? (sale.billNumber || '') : (lot.billNumber || ''),
-          ratePerQtl: sale ? (sale.ratePerQtl || 0) : (lot.ratePerQtl || 0),
-          totalBuyerPayable: sale ? (sale.totalBuyerPayable || 0) : (lot.totalBuyerPayable || 0),
-          soldDateTime: sale ? (sale.dateTime || '') : (lot.soldDateTime || '')
-        };
-      });
-
-      const migratedSales = oldSales.map((s, idx) => {
-        const comm = commodities.find(c => c.id === s.commodityId);
-        return {
-          id: s.id || `sale_mig_${idx}_${Date.now()}`,
-          ownerType: s.ownerType || 'farmer',
-          lotId: s.lotId,
-          farmerId: s.farmerId,
-          commodityId: s.commodityId,
-          buyerId: s.buyerId || '',
-          billNumber: s.billNumber || '',
-          dateTime: s.dateTime || '',
-          soldBags: s.soldBags || 0,
-          bagSizeKg: s.bagSizeKg || (comm ? comm.unitKg : 100),
-          residualLooseKg: s.residualLooseKg || 0,
-          ratePerQtl: s.ratePerQtl || 0,
-          totalBuyerPayable: s.totalBuyerPayable || 0
-        };
-      });
-
-      return {
-        schemaVersion: 4,
-        inwardLots: migratedLots,
-        outwardDispatches: v3.outwardDispatches || [],
-        sales: migratedSales,
-        looseConversions: v3.looseConversions || [],
-        shopStockLots: v3.shopStockLots || [],
-        masters: v3.masters || {
-          farmers: INITIAL_FARMERS,
-          commodities: STANDARD_APMC_COMMODITIES,
-          locations: INITIAL_LOCATIONS,
-          buyers: INITIAL_BUYERS
-        }
-      };
-    }
-
     saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+    }
+
+    clearAllEntries() {
+      if (!confirm('Delete ALL entries (Inward Lots, Weighed Stock, Shop Stock, Loose Stock, Outward Dispatches, and Sales)? Your Master lists (Farmers, Commodities, Buyers) will be preserved.')) {
+        return;
+      }
+      this.state.inwardLots = [];
+      this.state.outwardDispatches = [];
+      this.state.sales = [];
+      this.state.looseConversions = [];
+      this.state.shopStockLots = [];
+      this.saveState();
+      this.renderAll();
+    }
+
+    clearAllFarmers() {
+      if (this.state.masters.farmers.length === 0) return;
+      if (!confirm(`Delete all ${this.state.masters.farmers.length} farmer(s) from your Farmers Directory?`)) {
+        return;
+      }
+      this.state.masters.farmers = [];
+      this.saveState();
+      this.populateFilterDropdowns();
+      this.populateInwardDropdowns();
+      this.renderAll();
     }
 
     // -------------------------------------------------------------
@@ -378,6 +240,11 @@
       return new Date(now - offset).toISOString().slice(0, 16);
     }
 
+    generateId(prefix) {
+      this._uidSeq = (this._uidSeq || 0) + 1;
+      return `${prefix}_${Date.now()}_${this._uidSeq}`;
+    }
+
     initLucide() {
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
         window.lucide.createIcons();
@@ -435,11 +302,30 @@
     // -------------------------------------------------------------
     // MASTER MANAGEMENT (FARMERS, COMMODITIES, LOCATIONS, BUYERS)
     // -------------------------------------------------------------
-    openFarmerModal(isQuickAdd = false) {
+    resolveQuickAddTarget(target, defaultSelectId) {
+      if (!target) return null;
+      return typeof target === 'string' ? target : defaultSelectId;
+    }
+
+    applyQuickAddSelection(selectId, createdId) {
+      if (!selectId) return;
+      this.populateInwardDropdowns();
+      this.populateEditLotDropdowns();
+      this.populateBuyerDropdown('sell-buyer');
+      this.populateBuyerDropdown('edit-shoplot-buyer');
+      const select = document.getElementById(selectId);
+      if (select) {
+        select.value = createdId;
+        if (selectId === 'inward-commodity') this.updateInwardLotPreview();
+      }
+      this.quickAddTargetId = null;
+    }
+
+    openFarmerModal(target = false) {
       document.getElementById('form-master-farmer').reset();
       document.getElementById('farmer-edit-id').value = '';
       document.getElementById('modal-farmer-title').textContent = 'Add New Farmer';
-      this.quickAddCallback = isQuickAdd ? 'farmer' : null;
+      this.quickAddTargetId = this.resolveQuickAddTarget(target, 'inward-farmer');
       this.openModal('modal-farmer');
     }
 
@@ -457,7 +343,7 @@
 
     handleSaveFarmer(e) {
       e.preventDefault();
-      const id = document.getElementById('farmer-edit-id').value || `farmer_${Date.now()}`;
+      const id = document.getElementById('farmer-edit-id').value || this.generateId('farmer');
       const name = document.getElementById('farmer-input-name').value.trim();
       const mobile = document.getElementById('farmer-input-mobile').value.trim();
       const village = document.getElementById('farmer-input-village').value.trim();
@@ -477,12 +363,7 @@
       this.populateFilterDropdowns();
       this.populateInwardDropdowns();
       this.renderAll();
-
-      if (this.quickAddCallback === 'farmer') {
-        const select = document.getElementById('inward-farmer');
-        if (select) select.value = id;
-        this.quickAddCallback = null;
-      }
+      this.applyQuickAddSelection(this.quickAddTargetId, id);
     }
 
     deleteFarmer(id) {
@@ -499,12 +380,12 @@
       this.renderAll();
     }
 
-    openCommodityModal(isQuickAdd = false) {
+    openCommodityModal(target = false) {
       document.getElementById('form-master-commodity').reset();
       document.getElementById('commodity-edit-id').value = '';
       document.getElementById('commodity-input-unit').value = '50';
       document.getElementById('modal-commodity-title').textContent = 'Add New Commodity';
-      this.quickAddCallback = isQuickAdd ? 'commodity' : null;
+      this.quickAddTargetId = this.resolveQuickAddTarget(target, 'inward-commodity');
       this.openModal('modal-commodity');
     }
 
@@ -523,7 +404,7 @@
 
     handleSaveCommodity(e) {
       e.preventDefault();
-      const id = document.getElementById('commodity-edit-id').value || `comm_${Date.now()}`;
+      const id = document.getElementById('commodity-edit-id').value || this.generateId('comm');
       const code = document.getElementById('commodity-input-code').value.trim().toUpperCase();
       const prefix = document.getElementById('commodity-input-prefix').value.trim().toUpperCase();
       const name = document.getElementById('commodity-input-name').value.trim();
@@ -544,15 +425,7 @@
       this.populateFilterDropdowns();
       this.populateInwardDropdowns();
       this.renderAll();
-
-      if (this.quickAddCallback === 'commodity') {
-        const select = document.getElementById('inward-commodity');
-        if (select) {
-          select.value = id;
-          this.updateInwardLotPreview();
-        }
-        this.quickAddCallback = null;
-      }
+      this.applyQuickAddSelection(this.quickAddTargetId, id);
     }
 
     deleteCommodity(id) {
@@ -581,11 +454,11 @@
       this.renderAll();
     }
 
-    openLocationModal(isQuickAdd = false) {
+    openLocationModal(target = false) {
       document.getElementById('form-master-location').reset();
       document.getElementById('location-edit-id').value = '';
       document.getElementById('modal-location-title').textContent = 'Add Storage Location';
-      this.quickAddCallback = isQuickAdd ? 'location' : null;
+      this.quickAddTargetId = this.resolveQuickAddTarget(target, 'inward-location');
       this.openModal('modal-location');
     }
 
@@ -601,7 +474,7 @@
 
     handleSaveLocation(e) {
       e.preventDefault();
-      const id = document.getElementById('location-edit-id').value || `loc_${Date.now()}`;
+      const id = document.getElementById('location-edit-id').value || this.generateId('loc');
       const name = document.getElementById('location-input-name').value.trim();
       const desc = document.getElementById('location-input-desc').value.trim();
 
@@ -619,12 +492,7 @@
       this.populateFilterDropdowns();
       this.populateInwardDropdowns();
       this.renderAll();
-
-      if (this.quickAddCallback === 'location') {
-        const select = document.getElementById('inward-location');
-        if (select) select.value = id;
-        this.quickAddCallback = null;
-      }
+      this.applyQuickAddSelection(this.quickAddTargetId, id);
     }
 
     deleteLocation(id) {
@@ -637,11 +505,11 @@
       this.renderAll();
     }
 
-    openBuyerModal(isQuickAdd = false) {
+    openBuyerModal(target = false) {
       document.getElementById('form-master-buyer').reset();
       document.getElementById('buyer-edit-id').value = '';
       document.getElementById('modal-buyer-title').textContent = 'Add Buyer / Trader';
-      this.quickAddCallback = isQuickAdd ? 'buyer' : null;
+      this.quickAddTargetId = this.resolveQuickAddTarget(target, 'sell-buyer');
       this.openModal('modal-buyer');
     }
 
@@ -658,7 +526,7 @@
 
     handleSaveBuyer(e) {
       e.preventDefault();
-      const id = document.getElementById('buyer-edit-id').value || `buyer_${Date.now()}`;
+      const id = document.getElementById('buyer-edit-id').value || this.generateId('buyer');
       const name = document.getElementById('buyer-input-name').value.trim();
       const contact = document.getElementById('buyer-input-contact').value.trim();
       const license = document.getElementById('buyer-input-license').value.trim();
@@ -677,12 +545,7 @@
       this.populateFilterDropdowns();
       this.populateBuyerDropdown('sell-buyer');
       this.renderAll();
-
-      if (this.quickAddCallback === 'buyer') {
-        const select = document.getElementById('sell-buyer');
-        if (select) select.value = id;
-        this.quickAddCallback = null;
-      }
+      this.applyQuickAddSelection(this.quickAddTargetId, id);
     }
 
     deleteBuyer(id) {
@@ -787,8 +650,17 @@
     }
 
     // -------------------------------------------------------------
-    // DROPDOWN POPULATORS
+    // DROPDOWN POPULATORS (SHARED HELPERS)
     // -------------------------------------------------------------
+    populateEntitySelect(selectId, items, labelFn, placeholder) {
+      const el = document.getElementById(selectId);
+      if (!el) return;
+      const prev = el.value;
+      el.innerHTML = `<option value="" disabled selected>${placeholder}</option>` +
+        items.map(item => `<option value="${item.id}">${this.escape(labelFn(item))}</option>`).join('');
+      if (prev && items.some(i => i.id === prev)) el.value = prev;
+    }
+
     populateFilterDropdowns() {
       const farmerSelect = document.getElementById('filter-farmer');
       const currentFarmer = farmerSelect.value;
@@ -818,27 +690,29 @@
     }
 
     populateInwardDropdowns() {
-      const farmerSelect = document.getElementById('inward-farmer');
-      farmerSelect.innerHTML = `<option value="" disabled selected>-- Select Farmer --</option>` +
-        this.state.masters.farmers.map(f => `<option value="${f.id}">${this.escape(f.name)} ${f.village ? `(${f.village})` : ''}</option>`).join('');
+      this.populateEntitySelect('inward-farmer', this.state.masters.farmers, f => `${f.name}${f.village ? ` (${f.village})` : ''}`, '-- Select Farmer --');
+      this.populateEntitySelect('inward-commodity', this.state.masters.commodities, c => `${c.name} [${c.localName || c.code}] - ${c.unitKg}kg`, '-- Select Commodity --');
+      this.populateEntitySelect('inward-location', this.state.masters.locations, l => l.name, '-- Select Location --');
 
       const commSelect = document.getElementById('inward-commodity');
-      commSelect.innerHTML = `<option value="" disabled selected>-- Select Commodity --</option>` +
-        this.state.masters.commodities.map(c => `<option value="${c.id}">${this.escape(c.name)} [${c.localName || c.code}] - ${c.unitKg}kg</option>`).join('');
       const uradComm = this.state.masters.commodities.find(c => c.code === 'UD');
-      if (uradComm) commSelect.value = uradComm.id;
+      if (commSelect && !commSelect.value && uradComm) commSelect.value = uradComm.id;
 
       const locSelect = document.getElementById('inward-location');
-      locSelect.innerHTML = `<option value="" disabled selected>-- Select Location --</option>` +
-        this.state.masters.locations.map(l => `<option value="${l.id}">${this.escape(l.name)}</option>`).join('');
-      if (this.state.masters.locations.length > 0) locSelect.value = this.state.masters.locations[0].id;
+      if (locSelect && !locSelect.value && this.state.masters.locations.length > 0) {
+        locSelect.value = this.state.masters.locations[0].id;
+      }
+    }
+
+    populateEditLotDropdowns() {
+      this.populateEntitySelect('edit-lot-farmer', this.state.masters.farmers, f => `${f.name}${f.village ? ` (${f.village})` : ''}`, '-- Select Farmer --');
+      this.populateEntitySelect('edit-lot-commodity', this.state.masters.commodities, c => `${c.name} [${c.localName || c.code}] - ${c.unitKg}kg`, '-- Select Commodity --');
+      this.populateEntitySelect('edit-lot-location', this.state.masters.locations, l => l.name, '-- Select Location --');
+      this.populateBuyerDropdown('edit-lot-buyer');
     }
 
     populateBuyerDropdown(selectId = 'sell-buyer') {
-      const buyerSelect = document.getElementById(selectId);
-      if (!buyerSelect) return;
-      buyerSelect.innerHTML = `<option value="" disabled selected>-- Select APMC Buyer --</option>` +
-        this.state.masters.buyers.map(b => `<option value="${b.id}">${this.escape(b.name)}</option>`).join('');
+      this.populateEntitySelect(selectId, this.state.masters.buyers, b => b.name, '-- Select APMC Buyer --');
     }
 
     updateInwardLotPreview() {
@@ -1135,7 +1009,7 @@
           saleRecord = existingSale;
         } else {
           saleRecord = {
-            id: `sale_${Date.now()}`,
+            id: this.generateId('sale'),
             ownerType: 'farmer',
             lotId: lot.lotId,
             farmerId: lot.farmerId,
@@ -1176,7 +1050,7 @@
           saleRecord = existingSale;
         } else {
           saleRecord = {
-            id: `sale_shop_${Date.now()}`,
+            id: this.generateId('sale_shop'),
             ownerType: 'shop',
             shopLotRefId: shopLot.id,
             lotId: shopLot.shopLotId,
@@ -1350,13 +1224,13 @@
       const kgUsed = bagsToConvert * 50;
       const now = this.getLocalDatetimeNow();
       const shopLotId = this.getNextShopLotId(commodityId);
-      const shopLotRecordId = `shoplot_${Date.now()}`;
+      const shopLotRecordId = this.generateId('shoplot');
 
       if (!this.state.looseConversions) this.state.looseConversions = [];
       if (!this.state.shopStockLots) this.state.shopStockLots = [];
 
       this.state.looseConversions.unshift({
-        id: `conv_${Date.now()}`,
+        id: this.generateId('conv'),
         dateTime: now,
         commodityId,
         bagsConverted: bagsToConvert,
@@ -1386,28 +1260,444 @@
     }
 
     // -------------------------------------------------------------
-    // OUTWARD STOCK DISPATCH WORKFLOW
+    // FULL ALL-COLUMN EDIT & DELETE (FARMER LOTS, SHOP LOTS, SALES)
     // -------------------------------------------------------------
-    openNewOutwardModal(preselectedLotId = '') {
-      const select = document.getElementById('outward-lot-id');
-      const lotsWithStock = this.state.inwardLots.filter(l => this.getLotAvailableBags(l.lotId) > 0);
+    openEditLotModal(lotId) {
+      const lot = this.state.inwardLots.find(l => l.lotId === lotId);
+      if (!lot) return;
 
-      if (lotsWithStock.length === 0) {
+      this.populateEditLotDropdowns();
+
+      document.getElementById('edit-lot-orig-id').value = lot.lotId;
+      document.getElementById('edit-lot-id').value = lot.lotId;
+      document.getElementById('edit-lot-datetime').value = (lot.arrivalDateTime || this.getLocalDatetimeNow()).slice(0, 16);
+      document.getElementById('edit-lot-status').value = lot.status || 'Stored (Unweighed)';
+      document.getElementById('edit-lot-farmer').value = lot.farmerId || '';
+      document.getElementById('edit-lot-commodity').value = lot.commodityId || '';
+      document.getElementById('edit-lot-raw-bags').value = lot.unweighedBags || 1;
+      document.getElementById('edit-lot-location').value = lot.locationId || '';
+
+      const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId);
+      const defaultUnit = lot.weighUnitKg || (comm && comm.unitKg) || 50;
+      document.getElementById('edit-lot-weigh-datetime').value = (lot.weighedDateTime || this.getLocalDatetimeNow()).slice(0, 16);
+      document.getElementById('edit-lot-weigh-unit').value = String(defaultUnit === 100 ? 100 : 50);
+      document.getElementById('edit-lot-weighed-bags').value = lot.weighedBags || 0;
+      document.getElementById('edit-lot-loose-kg').value = lot.residualLooseKg || 0;
+
+      document.getElementById('edit-lot-buyer').value = lot.buyerId || '';
+      document.getElementById('edit-lot-bill').value = lot.billNumber || '';
+      document.getElementById('edit-lot-sold-datetime').value = (lot.soldDateTime || this.getLocalDatetimeNow()).slice(0, 16);
+      document.getElementById('edit-lot-rate').value = lot.ratePerQtl || 0;
+
+      this.toggleEditLotSections();
+      this.openModal('modal-edit-lot');
+    }
+
+    toggleEditLotSections() {
+      const status = document.getElementById('edit-lot-status').value;
+      const weighSec = document.getElementById('edit-lot-weigh-section');
+      const saleSec = document.getElementById('edit-lot-sale-section');
+      const buyerEl = document.getElementById('edit-lot-buyer');
+
+      const showWeigh = status === 'Weighed (Not Sold)' || status === 'Sold';
+      const showSale = status === 'Sold';
+
+      if (weighSec) weighSec.classList.toggle('hidden', !showWeigh);
+      if (saleSec) saleSec.classList.toggle('hidden', !showSale);
+      if (buyerEl) buyerEl.required = showSale;
+    }
+
+    handleEditLotSubmit(e) {
+      e.preventDefault();
+      const origLotId = document.getElementById('edit-lot-orig-id').value;
+      const lot = this.state.inwardLots.find(l => l.lotId === origLotId);
+      if (!lot) return;
+
+      const newLotId = document.getElementById('edit-lot-id').value.trim().toUpperCase();
+      if (!newLotId) {
+        alert('Lot ID cannot be empty.');
+        return;
+      }
+      if (newLotId !== origLotId && this.state.inwardLots.some(l => l.lotId === newLotId)) {
+        alert(`Lot ID "${newLotId}" already exists.`);
+        return;
+      }
+
+      const arrivalDateTime = document.getElementById('edit-lot-datetime').value;
+      const status = document.getElementById('edit-lot-status').value;
+      const farmerId = document.getElementById('edit-lot-farmer').value;
+      const commodityId = document.getElementById('edit-lot-commodity').value;
+      const unweighedBags = parseFloat(document.getElementById('edit-lot-raw-bags').value);
+      const locationId = document.getElementById('edit-lot-location').value;
+
+      if (!farmerId || !commodityId || !locationId || isNaN(unweighedBags) || unweighedBags <= 0) {
+        alert('Please fill all mandatory fields properly.');
+        return;
+      }
+
+      // Rename cascading references if Lot ID changed
+      if (newLotId !== origLotId) {
+        (this.state.outwardDispatches || []).forEach(o => {
+          if (o.lotId === origLotId) o.lotId = newLotId;
+        });
+        this.state.sales.forEach(s => {
+          if (s.ownerType === 'farmer' && s.lotId === origLotId) s.lotId = newLotId;
+        });
+        lot.lotId = newLotId;
+      }
+
+      lot.arrivalDateTime = arrivalDateTime;
+      lot.farmerId = farmerId;
+      lot.commodityId = commodityId;
+      lot.unweighedBags = unweighedBags;
+      lot.locationId = locationId;
+      lot.status = status;
+
+      // Keep outward metadata synced
+      (this.state.outwardDispatches || []).forEach(o => {
+        if (o.lotId === lot.lotId) {
+          o.farmerId = farmerId;
+          o.commodityId = commodityId;
+        }
+      });
+
+      if (status === 'Stored (Unweighed)') {
+        lot.weighedBags = 0;
+        lot.residualLooseKg = 0;
+        lot.weighedDateTime = '';
+        lot.buyerId = '';
+        lot.billNumber = '';
+        lot.ratePerQtl = 0;
+        lot.totalBuyerPayable = 0;
+        lot.soldDateTime = '';
+        this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'farmer' && s.lotId === lot.lotId));
+      } else {
+        const unitKg = parseInt(document.getElementById('edit-lot-weigh-unit').value, 10) || 50;
+        const weighedBags = parseInt(document.getElementById('edit-lot-weighed-bags').value, 10) || 0;
+        const residualLooseKg = parseFloat(document.getElementById('edit-lot-loose-kg').value) || 0;
+        const weighedDateTime = document.getElementById('edit-lot-weigh-datetime').value;
+
+        lot.weighUnitKg = unitKg;
+        lot.weighedBags = weighedBags;
+        lot.residualLooseKg = residualLooseKg;
+        lot.weighedDateTime = weighedDateTime;
+
+        if (status === 'Weighed (Not Sold)') {
+          lot.buyerId = '';
+          lot.billNumber = '';
+          lot.ratePerQtl = 0;
+          lot.totalBuyerPayable = 0;
+          lot.soldDateTime = '';
+          this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'farmer' && s.lotId === lot.lotId));
+        } else {
+          const buyerId = document.getElementById('edit-lot-buyer').value;
+          if (!buyerId) {
+            alert('Please select an APMC Buyer for a Sold lot.');
+            return;
+          }
+          const billNumber = document.getElementById('edit-lot-bill').value.trim();
+          const soldDateTime = document.getElementById('edit-lot-sold-datetime').value;
+          const ratePerQtl = parseFloat(document.getElementById('edit-lot-rate').value) || 0;
+          const totalBuyerPayable = (weighedBags * unitKg * ratePerQtl) / 100;
+
+          lot.buyerId = buyerId;
+          lot.billNumber = billNumber;
+          lot.soldDateTime = soldDateTime;
+          lot.ratePerQtl = ratePerQtl;
+          lot.totalBuyerPayable = totalBuyerPayable;
+
+          const existingSale = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === lot.lotId);
+          if (existingSale) {
+            existingSale.farmerId = farmerId;
+            existingSale.commodityId = commodityId;
+            existingSale.buyerId = buyerId;
+            existingSale.billNumber = billNumber;
+            existingSale.dateTime = soldDateTime;
+            existingSale.soldBags = weighedBags;
+            existingSale.bagSizeKg = unitKg;
+            existingSale.residualLooseKg = residualLooseKg;
+            existingSale.ratePerQtl = ratePerQtl;
+            existingSale.totalBuyerPayable = totalBuyerPayable;
+          } else {
+            this.state.sales.unshift({
+              id: this.generateId('sale'),
+              ownerType: 'farmer',
+              lotId: lot.lotId,
+              farmerId,
+              commodityId,
+              buyerId,
+              billNumber,
+              dateTime: soldDateTime,
+              soldBags: weighedBags,
+              bagSizeKg: unitKg,
+              residualLooseKg,
+              ratePerQtl,
+              totalBuyerPayable
+            });
+          }
+        }
+      }
+
+      this.saveState();
+      this.closeModal('modal-edit-lot');
+      this.renderAll();
+    }
+
+    deleteLot(lotId) {
+      if (!confirm(`Delete lot "${lotId}" and any linked sale/outward records?`)) return;
+      this.state.inwardLots = this.state.inwardLots.filter(l => l.lotId !== lotId);
+      this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'farmer' && s.lotId === lotId));
+      this.state.outwardDispatches = (this.state.outwardDispatches || []).filter(o => o.lotId !== lotId);
+      this.saveState();
+      this.renderAll();
+    }
+
+    deleteLotFromModal() {
+      const origLotId = document.getElementById('edit-lot-orig-id').value;
+      if (!origLotId) return;
+      if (!confirm(`Delete lot "${origLotId}" and any linked sale/outward records?`)) return;
+      this.state.inwardLots = this.state.inwardLots.filter(l => l.lotId !== origLotId);
+      this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'farmer' && s.lotId === origLotId));
+      this.state.outwardDispatches = (this.state.outwardDispatches || []).filter(o => o.lotId !== origLotId);
+      this.saveState();
+      this.closeModal('modal-edit-lot');
+      this.renderAll();
+    }
+
+    openEditShopLotModal(shopLotRecordId) {
+      const sl = (this.state.shopStockLots || []).find(item => item.id === shopLotRecordId);
+      if (!sl) return;
+
+      this.populateEntitySelect('edit-shoplot-commodity', this.state.masters.commodities, c => `${c.name} (${c.code})`, '-- Select Commodity --');
+      this.populateBuyerDropdown('edit-shoplot-buyer');
+
+      document.getElementById('edit-shoplot-id').value = sl.id;
+      document.getElementById('edit-shoplot-code').value = sl.shopLotId;
+      document.getElementById('edit-shoplot-datetime').value = (sl.dateTime || this.getLocalDatetimeNow()).slice(0, 16);
+      document.getElementById('edit-shoplot-commodity').value = sl.commodityId || '';
+      document.getElementById('edit-shoplot-bags').value = sl.bags || 1;
+      document.getElementById('edit-shoplot-bagsize').value = sl.bagSizeKg || 50;
+      document.getElementById('edit-shoplot-status').value = sl.status || 'Weighed (Not Sold)';
+
+      document.getElementById('edit-shoplot-buyer').value = sl.buyerId || '';
+      document.getElementById('edit-shoplot-bill').value = sl.billNumber || '';
+      document.getElementById('edit-shoplot-sold-datetime').value = (sl.soldDateTime || this.getLocalDatetimeNow()).slice(0, 16);
+      document.getElementById('edit-shoplot-rate').value = sl.ratePerQtl || 0;
+
+      this.toggleEditShopLotSaleSection();
+      this.openModal('modal-edit-shoplot');
+    }
+
+    toggleEditShopLotSaleSection() {
+      const status = document.getElementById('edit-shoplot-status').value;
+      const saleSec = document.getElementById('edit-shoplot-sale-section');
+      const buyerEl = document.getElementById('edit-shoplot-buyer');
+      const showSale = status === 'Sold';
+      if (saleSec) saleSec.classList.toggle('hidden', !showSale);
+      if (buyerEl) buyerEl.required = showSale;
+    }
+
+    handleEditShopLotSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-shoplot-id').value;
+      const sl = (this.state.shopStockLots || []).find(item => item.id === id);
+      if (!sl) return;
+
+      const oldShopLotId = sl.shopLotId;
+      const newShopLotId = document.getElementById('edit-shoplot-code').value.trim().toUpperCase();
+      const dateTime = document.getElementById('edit-shoplot-datetime').value;
+      const commodityId = document.getElementById('edit-shoplot-commodity').value;
+      const bags = parseInt(document.getElementById('edit-shoplot-bags').value, 10);
+      const bagSizeKg = parseFloat(document.getElementById('edit-shoplot-bagsize').value) || 50;
+      const totalKg = Math.round(bags * bagSizeKg * 100) / 100;
+      const status = document.getElementById('edit-shoplot-status').value;
+
+      if (!newShopLotId || !commodityId || isNaN(bags) || bags <= 0) {
+        alert('Please fill all Shop Stock fields properly.');
+        return;
+      }
+
+      if (newShopLotId !== oldShopLotId && this.state.shopStockLots.some(item => item.shopLotId === newShopLotId)) {
+        alert(`Shop Lot ID "${newShopLotId}" already exists.`);
+        return;
+      }
+
+      // Sync looseConversion record
+      const conv = (this.state.looseConversions || []).find(c => c.shopLotId === oldShopLotId);
+      if (conv) {
+        conv.shopLotId = newShopLotId;
+        conv.dateTime = dateTime;
+        conv.commodityId = commodityId;
+        conv.bagsConverted = bags;
+        conv.bagSizeKg = bagSizeKg;
+        conv.kgUsed = totalKg;
+      }
+
+      sl.shopLotId = newShopLotId;
+      sl.dateTime = dateTime;
+      sl.commodityId = commodityId;
+      sl.bags = bags;
+      sl.bagSizeKg = bagSizeKg;
+      sl.totalKg = totalKg;
+      sl.status = status;
+
+      if (status === 'Weighed (Not Sold)') {
+        sl.buyerId = '';
+        sl.billNumber = '';
+        sl.ratePerQtl = 0;
+        sl.totalBuyerPayable = 0;
+        sl.soldDateTime = '';
+        this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'shop' && s.shopLotRefId === sl.id));
+      } else {
+        const buyerId = document.getElementById('edit-shoplot-buyer').value;
+        if (!buyerId) {
+          alert('Please select an APMC Buyer for a Sold lot.');
+          return;
+        }
+        const billNumber = document.getElementById('edit-shoplot-bill').value.trim();
+        const soldDateTime = document.getElementById('edit-shoplot-sold-datetime').value;
+        const ratePerQtl = parseFloat(document.getElementById('edit-shoplot-rate').value) || 0;
+        const totalBuyerPayable = (totalKg * ratePerQtl) / 100;
+
+        sl.buyerId = buyerId;
+        sl.billNumber = billNumber;
+        sl.soldDateTime = soldDateTime;
+        sl.ratePerQtl = ratePerQtl;
+        sl.totalBuyerPayable = totalBuyerPayable;
+
+        const existingSale = this.state.sales.find(s => s.ownerType === 'shop' && s.shopLotRefId === sl.id);
+        if (existingSale) {
+          existingSale.lotId = newShopLotId;
+          existingSale.commodityId = commodityId;
+          existingSale.buyerId = buyerId;
+          existingSale.billNumber = billNumber;
+          existingSale.dateTime = soldDateTime;
+          existingSale.soldBags = bags;
+          existingSale.bagSizeKg = bagSizeKg;
+          existingSale.ratePerQtl = ratePerQtl;
+          existingSale.totalBuyerPayable = totalBuyerPayable;
+        } else {
+          this.state.sales.unshift({
+            id: this.generateId('sale_shop'),
+            ownerType: 'shop',
+            shopLotRefId: sl.id,
+            lotId: newShopLotId,
+            farmerId: '',
+            commodityId,
+            buyerId,
+            billNumber,
+            dateTime: soldDateTime,
+            soldBags: bags,
+            bagSizeKg,
+            residualLooseKg: 0,
+            ratePerQtl,
+            totalBuyerPayable
+          });
+        }
+      }
+
+      this.saveState();
+      this.closeModal('modal-edit-shoplot');
+      this.renderAll();
+    }
+
+    deleteShopLot(shopLotRecordId) {
+      const sl = (this.state.shopStockLots || []).find(item => item.id === shopLotRecordId);
+      if (!sl) return;
+      if (!confirm(`Delete Shop Converted Lot "${sl.shopLotId}"? Its ${sl.totalKg} kg will return to the Shop Owner Loose Stock pool.`)) {
+        return;
+      }
+      this.state.shopStockLots = this.state.shopStockLots.filter(item => item.id !== shopLotRecordId);
+      this.state.looseConversions = (this.state.looseConversions || []).filter(c => c.shopLotId !== sl.shopLotId);
+      this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'shop' && s.shopLotRefId === shopLotRecordId));
+      this.saveState();
+      this.renderAll();
+    }
+
+    deleteShopLotFromModal() {
+      const id = document.getElementById('edit-shoplot-id').value;
+      if (!id) return;
+      this.closeModal('modal-edit-shoplot');
+      this.deleteShopLot(id);
+    }
+
+    deleteSaleRecord(saleId) {
+      const sale = this.state.sales.find(s => s.id === saleId);
+      if (!sale) return;
+      if (!confirm(`Delete this sale record (${sale.lotId})? The stock will return to "Weighed (Not Sold)" in Shop Stock.`)) {
+        return;
+      }
+
+      if (sale.ownerType === 'farmer') {
+        const lot = this.state.inwardLots.find(l => l.lotId === sale.lotId);
+        if (lot) {
+          lot.status = 'Weighed (Not Sold)';
+          lot.buyerId = '';
+          lot.billNumber = '';
+          lot.ratePerQtl = 0;
+          lot.totalBuyerPayable = 0;
+          lot.soldDateTime = '';
+        }
+      } else {
+        const sl = (this.state.shopStockLots || []).find(item => item.id === sale.shopLotRefId);
+        if (sl) {
+          sl.status = 'Weighed (Not Sold)';
+          sl.buyerId = '';
+          sl.billNumber = '';
+          sl.ratePerQtl = 0;
+          sl.totalBuyerPayable = 0;
+          sl.soldDateTime = '';
+        }
+      }
+
+      this.state.sales = this.state.sales.filter(s => s.id !== saleId);
+      this.saveState();
+      this.renderAll();
+    }
+
+    // -------------------------------------------------------------
+    // OUTWARD STOCK DISPATCH WORKFLOW (CREATE, EDIT, DELETE)
+    // -------------------------------------------------------------
+    populateOutwardLotOptions(selectedLotId = '', editingOutwardId = '') {
+      const select = document.getElementById('outward-lot-id');
+      const editingOutward = editingOutwardId ? (this.state.outwardDispatches || []).find(o => o.id === editingOutwardId) : null;
+
+      const lotsWithStock = this.state.inwardLots.filter(l => {
+        let avail = this.getLotAvailableBags(l.lotId);
+        if (editingOutward && editingOutward.lotId === l.lotId) {
+          avail += (parseFloat(editingOutward.bags) || 0);
+        }
+        return avail > 0 || l.lotId === selectedLotId;
+      });
+
+      if (lotsWithStock.length === 0) return false;
+
+      select.innerHTML = `<option value="" disabled ${!selectedLotId ? 'selected' : ''}>-- Select Available Lot --</option>` +
+        lotsWithStock.map(l => {
+          const farmer = this.state.masters.farmers.find(f => f.id === l.farmerId) || { name: 'Unknown' };
+          const comm = this.state.masters.commodities.find(c => c.id === l.commodityId) || { name: 'Unknown' };
+          let avail = this.getLotAvailableBags(l.lotId);
+          if (editingOutward && editingOutward.lotId === l.lotId) {
+            avail += (parseFloat(editingOutward.bags) || 0);
+          }
+          return `<option value="${l.lotId}" ${l.lotId === selectedLotId ? 'selected' : ''}>Lot ${l.lotId} - ${farmer.name} (${comm.name}) - ${avail} Bags in Store</option>`;
+        }).join('');
+      return true;
+    }
+
+    openNewOutwardModal(preselectedLotId = '') {
+      document.getElementById('outward-edit-id').value = '';
+      document.getElementById('outward-modal-title').textContent = 'Create Outward Stock Dispatch';
+
+      if (!this.populateOutwardLotOptions(preselectedLotId, '')) {
         alert('No stock available in godown to dispatch. Record an Inward arrival first.');
         return;
       }
 
-      select.innerHTML = `<option value="" disabled ${!preselectedLotId ? 'selected' : ''}>-- Select Available Lot --</option>` +
-        lotsWithStock.map(l => {
-          const farmer = this.state.masters.farmers.find(f => f.id === l.farmerId) || { name: 'Unknown' };
-          const comm = this.state.masters.commodities.find(c => c.id === l.commodityId) || { name: 'Unknown' };
-          const avail = this.getLotAvailableBags(l.lotId);
-          return `<option value="${l.lotId}" ${l.lotId === preselectedLotId ? 'selected' : ''}>Lot ${l.lotId} - ${farmer.name} (${comm.name}) - ${avail} Bags in Store</option>`;
-        }).join('');
-
       document.getElementById('outward-gatepass').value = this.getNextGatePassNumber();
       document.getElementById('outward-datetime').value = this.getLocalDatetimeNow();
       document.getElementById('outward-bags').value = '';
+      document.getElementById('outward-type').value = 'Buyer Delivery';
       document.getElementById('outward-receiver').value = '';
       document.getElementById('outward-vehicle').value = '';
       document.getElementById('outward-notes').value = '';
@@ -1416,8 +1706,32 @@
       this.openModal('modal-outward');
     }
 
+    openEditOutwardModal(outwardId) {
+      const o = (this.state.outwardDispatches || []).find(item => item.id === outwardId);
+      if (!o) return;
+
+      document.getElementById('outward-edit-id').value = o.id;
+      document.getElementById('outward-modal-title').textContent = `Edit Outward Dispatch (${o.gatePassNo})`;
+
+      this.populateOutwardLotOptions(o.lotId, o.id);
+
+      document.getElementById('outward-gatepass').value = o.gatePassNo;
+      document.getElementById('outward-datetime').value = (o.dateTime || this.getLocalDatetimeNow()).slice(0, 16);
+      document.getElementById('outward-bags').value = o.bags;
+      document.getElementById('outward-type').value = o.type || 'Buyer Delivery';
+      document.getElementById('outward-receiver').value = o.receiver || '';
+      document.getElementById('outward-vehicle').value = o.vehicleNo || '';
+      document.getElementById('outward-notes').value = o.notes || '';
+
+      this.handleOutwardLotSelect();
+      this.openModal('modal-outward');
+    }
+
     handleOutwardLotSelect() {
       const lotId = document.getElementById('outward-lot-id').value;
+      const editId = document.getElementById('outward-edit-id').value;
+      const editingOutward = editId ? (this.state.outwardDispatches || []).find(o => o.id === editId) : null;
+
       const lot = this.state.inwardLots.find(l => l.lotId === lotId);
       const infoBox = document.getElementById('outward-lot-info-box');
 
@@ -1428,7 +1742,10 @@
 
       const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown' };
       const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown' };
-      const avail = this.getLotAvailableBags(lot.lotId);
+      let avail = this.getLotAvailableBags(lot.lotId);
+      if (editingOutward && editingOutward.lotId === lot.lotId) {
+        avail += (parseFloat(editingOutward.bags) || 0);
+      }
 
       document.getElementById('outward-info-farmer').textContent = farmer.name;
       document.getElementById('outward-info-commodity').textContent = comm.name;
@@ -1443,18 +1760,22 @@
 
     handleOutwardSubmit(e) {
       e.preventDefault();
+      const editId = document.getElementById('outward-edit-id').value;
       const lotId = document.getElementById('outward-lot-id').value;
       const lot = this.state.inwardLots.find(l => l.lotId === lotId);
       if (!lot) return;
 
-      const avail = this.getLotAvailableBags(lotId);
-      const bags = parseFloat(document.getElementById('outward-bags').value);
+      const editingOutward = editId ? (this.state.outwardDispatches || []).find(o => o.id === editId) : null;
+      let avail = this.getLotAvailableBags(lotId);
+      if (editingOutward && editingOutward.lotId === lotId) {
+        avail += (parseFloat(editingOutward.bags) || 0);
+      }
 
+      const bags = parseFloat(document.getElementById('outward-bags').value);
       if (isNaN(bags) || bags <= 0) {
         alert('Please enter a valid number of outward bags.');
         return;
       }
-
       if (bags > avail) {
         alert(`Cannot dispatch ${bags} bags. Only ${avail} bags available in Lot ${lotId}.`);
         return;
@@ -1467,27 +1788,50 @@
       const vehicleNo = document.getElementById('outward-vehicle').value.trim();
       const notes = document.getElementById('outward-notes').value.trim();
 
-      const outwardRecord = {
-        id: `out_${Date.now()}`,
-        gatePassNo,
-        dateTime,
-        lotId,
-        farmerId: lot.farmerId,
-        commodityId: lot.commodityId,
-        bags,
-        type,
-        receiver,
-        vehicleNo,
-        notes
-      };
-
-      if (!this.state.outwardDispatches) this.state.outwardDispatches = [];
-      this.state.outwardDispatches.unshift(outwardRecord);
+      let savedRecord = null;
+      if (editingOutward) {
+        editingOutward.gatePassNo = gatePassNo;
+        editingOutward.dateTime = dateTime;
+        editingOutward.lotId = lotId;
+        editingOutward.farmerId = lot.farmerId;
+        editingOutward.commodityId = lot.commodityId;
+        editingOutward.bags = bags;
+        editingOutward.type = type;
+        editingOutward.receiver = receiver;
+        editingOutward.vehicleNo = vehicleNo;
+        editingOutward.notes = notes;
+        savedRecord = editingOutward;
+      } else {
+        savedRecord = {
+          id: this.generateId('out'),
+          gatePassNo,
+          dateTime,
+          lotId,
+          farmerId: lot.farmerId,
+          commodityId: lot.commodityId,
+          bags,
+          type,
+          receiver,
+          vehicleNo,
+          notes
+        };
+        if (!this.state.outwardDispatches) this.state.outwardDispatches = [];
+        this.state.outwardDispatches.unshift(savedRecord);
+      }
 
       this.saveState();
       this.closeModal('modal-outward');
       this.renderAll();
-      this.showOutwardSlip(outwardRecord);
+      if (!editingOutward) this.showOutwardSlip(savedRecord);
+    }
+
+    deleteOutward(outwardId) {
+      const o = (this.state.outwardDispatches || []).find(item => item.id === outwardId);
+      if (!o) return;
+      if (!confirm(`Delete outward dispatch "${o.gatePassNo}" (${o.bags} bags)?`)) return;
+      this.state.outwardDispatches = this.state.outwardDispatches.filter(item => item.id !== outwardId);
+      this.saveState();
+      this.renderAll();
     }
 
     showOutwardSlip(outward) {
@@ -1858,7 +2202,7 @@
           ? this.renderBillCell(lot.billNumber || '', 'farmer', lot.lotId, 'inw')
           : `<span class="text-slate-300 text-xs">--</span>`;
 
-        // Column 10: Actions
+        // Column 10: Actions (Workflow + All-Column Edit + Delete)
         let actionHtml = '';
         if (lot.status === 'Stored (Unweighed)') {
           actionHtml += `
@@ -1874,9 +2218,6 @@
           `;
         } else {
           actionHtml += `
-            <button onclick="app.openSellModal('farmer', '${lot.lotId}')" title="Change Buyer / Bill #" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
-              <i data-lucide="edit-3" class="w-3 h-3"></i>
-            </button>
             <button onclick="app.showInvoiceSlipByLot('${lot.lotId}')" title="Print / View Sale Slip" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-xs transition">
               <i data-lucide="receipt" class="w-3 h-3"></i>
             </button>
@@ -1890,6 +2231,15 @@
             </button>
           `;
         }
+
+        actionHtml += `
+          <button onclick="app.openEditLotModal('${lot.lotId}')" title="Edit All Columns" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
+            <i data-lucide="edit-3" class="w-3 h-3"></i> Edit
+          </button>
+          <button onclick="app.deleteLot('${lot.lotId}')" title="Delete Entry" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition">
+            <i data-lucide="trash-2" class="w-3 h-3"></i>
+          </button>
+        `;
 
         return `
           <tr class="hover:bg-slate-50/80 transition">
@@ -1942,9 +2292,15 @@
               </td>
               <td class="py-3 px-4 text-slate-600">${this.escape(loc.name)}</td>
               <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Weighed — Not Sold</span></td>
-              <td class="py-3 px-4 text-right">
-                <button onclick="app.openSellModal('farmer', '${lot.lotId}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
-                  <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> Sell to Buyer
+              <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                <button onclick="app.openSellModal('farmer', '${lot.lotId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                  <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> Sell
+                </button>
+                <button onclick="app.openEditLotModal('${lot.lotId}')" title="Edit All Columns" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
+                  <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit
+                </button>
+                <button onclick="app.deleteLot('${lot.lotId}')" title="Delete Entry" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 </button>
               </td>
             </tr>
@@ -2038,7 +2394,12 @@
               <td class="py-2 px-3 text-slate-700 font-semibold">${this.escape(farmer.name)}</td>
               <td class="py-2 px-3">${this.escape(comm.name)}</td>
               <td class="py-2 px-3 text-right"><span class="loose-badge">+ ${l.residualLooseKg} kg</span></td>
-              <td class="py-2 px-3 text-right font-bold text-amber-800">SHOP OWNER</td>
+              <td class="py-2 px-3 text-right font-bold text-amber-800">
+                SHOP OWNER
+                <button onclick="app.openEditLotModal('${l.lotId}')" title="Edit Lot & Loose Weight" class="ml-2 p-1 rounded border border-slate-200 hover:bg-slate-100 text-slate-600">
+                  <i data-lucide="edit-3" class="w-3 h-3"></i>
+                </button>
+              </td>
             </tr>
           `;
         }).join('');
@@ -2075,13 +2436,17 @@
             ? this.renderBillCell(sl.billNumber || '', 'shop', sl.id, 'shl')
             : `<span class="text-slate-300 text-xs">--</span>`;
 
-          const actionsCol = sl.status === 'Weighed (Not Sold)'
-            ? `<button onclick="app.openSellModal('shop', '${sl.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
-                <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> Sell
-              </button>`
-            : `<button onclick="app.openSellModal('shop', '${sl.id}')" title="Edit Buyer / Bill #" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
-                <i data-lucide="edit-3" class="w-3 h-3"></i>
-              </button>`;
+          const actionsCol = (sl.status === 'Weighed (Not Sold)'
+            ? `<button onclick="app.openSellModal('shop', '${sl.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                <i data-lucide="indian-rupee" class="w-3 h-3"></i> Sell
+              </button> `
+            : '') +
+            `<button onclick="app.openEditShopLotModal('${sl.id}')" title="Edit All Columns" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
+              <i data-lucide="edit-3" class="w-3 h-3"></i> Edit
+            </button>
+            <button onclick="app.deleteShopLot('${sl.id}')" title="Delete Converted Batch" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition">
+              <i data-lucide="trash-2" class="w-3 h-3"></i>
+            </button>`;
 
           return `
             <tr class="hover:bg-slate-50 transition">
@@ -2132,9 +2497,15 @@
             <td class="py-3 px-4 text-center font-bold font-mono text-amber-700 text-sm">${o.bags} Bags</td>
             <td class="py-3 px-4 font-semibold text-slate-800">${this.escape(o.receiver)}</td>
             <td class="py-3 px-4 font-mono font-bold uppercase text-slate-700">${this.escape(o.vehicleNo)}</td>
-            <td class="py-3 px-4 text-right">
-              <button onclick='app.showOutwardSlipById("${o.id}")' class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition inline-flex items-center gap-1">
-                <i data-lucide="receipt" class="w-3.5 h-3.5"></i> Pass
+            <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+              <button onclick='app.showOutwardSlipById("${o.id}")' class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition inline-flex items-center gap-1">
+                <i data-lucide="receipt" class="w-3 h-3"></i> Pass
+              </button>
+              <button onclick='app.openEditOutwardModal("${o.id}")' title="Edit All Columns" class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition inline-flex items-center gap-1">
+                <i data-lucide="edit-3" class="w-3 h-3"></i> Edit
+              </button>
+              <button onclick='app.deleteOutward("${o.id}")' title="Delete Outward" class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition inline-flex items-center">
+                <i data-lucide="trash-2" class="w-3 h-3"></i>
               </button>
             </td>
           </tr>
@@ -2161,8 +2532,9 @@
         const unitKg = s.bagSizeKg || comm.unitKg || 100;
         const wholeKg = s.soldBags * unitKg;
 
-        const targetType = isShop ? 'shop' : 'farmer';
-        const targetId = isShop ? s.shopLotRefId : s.lotId;
+        const editAction = isShop
+          ? `app.openEditShopLotModal('${s.shopLotRefId}')`
+          : `app.openEditLotModal('${s.lotId}')`;
 
         return `
           <tr class="hover:bg-slate-50/80 transition">
@@ -2177,11 +2549,14 @@
             <td class="py-3 px-4 font-bold font-mono text-emerald-800">${s.soldBags} Bags (${unitKg}kg)</td>
             <td class="py-3 px-4 font-mono text-xs text-slate-700">${wholeKg} kg (${(wholeKg / 100).toFixed(2)} Qtl)</td>
             <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-              <button onclick="app.openSellModal('${targetType}', '${targetId}')" title="Edit Buyer / Bill #" class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition inline-flex items-center">
-                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              <button onclick="${editAction}" title="Edit All Columns" class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition inline-flex items-center gap-1">
+                <i data-lucide="edit-3" class="w-3 h-3"></i> Edit
               </button>
-              <button onclick='app.showInvoiceSlipBySaleId("${s.id}")' class="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-xs transition inline-flex items-center gap-1">
-                <i data-lucide="receipt" class="w-3.5 h-3.5"></i> Slip
+              <button onclick='app.showInvoiceSlipBySaleId("${s.id}")' title="View / Print Slip" class="px-2 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-xs transition inline-flex items-center gap-1">
+                <i data-lucide="receipt" class="w-3 h-3"></i> Slip
+              </button>
+              <button onclick='app.deleteSaleRecord("${s.id}")' title="Delete Sale" class="px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition inline-flex items-center">
+                <i data-lucide="trash-2" class="w-3 h-3"></i>
               </button>
             </td>
           </tr>
