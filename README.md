@@ -1,4 +1,4 @@
-# GTCO Stock Tracker - APMC Inward, Outward & Inventory Platform
+# GTCO Stock Tracker - APMC Inward, Shop Stock, Weighing & Sales Platform
 
 > **Domain:** Agricultural Produce Market Committee (APMC)  
 > **Target User:** Commission Agent / Arhatiya  
@@ -8,68 +8,54 @@
 
 ---
 
-## 🌾 Complete Inward & Outward Stock Tracking
+## 🌾 Complete Stock Lifecycle (Unweighed → Weighed Not Sold → Sold)
 
-**GTCO Stock Tracker** manages the full lifecycle of agricultural commodities in the mandi:
+**GTCO Stock Tracker** cleanly separates **Weighing** from **Selling**, matching real APMC shop operations:
 
-### 1. Inward Stock (Produce Arrivals)
-- Record incoming unweighed farmer lots with auto-generated Lot IDs (`T01`, `C01`, `M01`...).
-- Track farmer, commodity, initial raw bags received, and godown storage location.
+### 1. Stored (Unweighed)
+- Farmers deposit unweighed raw bags (`Inward`).
+- Assigned dynamic sequential Lot IDs (`U01`, `T01`, `C01`, etc.) and godown locations.
 
-### 2. Outward Stock (Produce Dispatches & Gate Passes)
-- Record stock leaving the godown (buyer sale deliveries, farmer withdrawals, or godown/mill transfers).
-- Auto-generates Gate Pass / Challan # (`OUT-2026-0001`).
-- Records truck / vehicle number, consignee / buyer, driver contact, and dispatched bag count.
-- Generates official, printable **APMC Outward Gate Pass / Delivery Challan**.
+### 2. Weighed (Not Sold — Kept in Shop Stock)
+- When a farmer weighs produce on the scale (`⚖️ Weigh`) and decides to wait for better market rates before selling:
+  - Choose **"Save as Weighed (Not Sold — Keep in Shop)"**.
+  - Displayed in the dedicated **Weighed (Not Sold)** column and in the **Shop Stock & Loose** tab.
+  - Any residual loose weight (`kg`) is automatically credited to the **Shop Owner Loose Stock** pool.
 
-### 3. Godown Stock Balance
-$$\text{Godown Balance (Bags in Store)} = \text{Total Inward Bags} - \text{Total Outward Bags}$$
-- Every inward lot displays:
-  - **Inward Bags** (Total received)
-  - **Dispatched Out** (Bags already shipped)
-  - **In Stock** (Available bags remaining)
-
----
-
-## 🔍 Multi-Criteria Search & Stock Isolation
-
-- **Filter by Farmer:** Isolates all inward lots, outward dispatches, and loose balances for that specific farmer.
-- **Filter by Commodity:** Isolates all active godown stock, outward dispatches, and sales for that commodity.
-- **Filter by Godown Location:** Filter stock resting in a specific warehouse bin.
-- **Universal Text Search:** Live-filters simultaneously across Farmer, Commodity, Lot ID, Vehicle #, Gate Pass #, Location, Bill #, and Buyer.
-- **Dynamic KPI Recalculation:** Top cards dynamically update to show exact Inward, Outward, and Godown balance for active filters.
+### 3. Sold to APMC Buyer + Shop Bill No.
+- When the farmer instructs to sell (or when selling Shop Owner converted 50 kg bags):
+  - Click **`Sell`**, select the **APMC Buyer**, and enter the **Shop Bill No.** (or leave it blank to enter inline later!).
+  - Displays **"Sold to: [Buyer Name]"** and a clickable **Shop Bill No.** badge (or inline editable blank field).
+  - Search or use **"Fetch Bill"** by Shop Bill No. anytime to instantly verify the buyer, lot, farmer/owner, and quantity sold.
 
 ---
 
-## ⚖️ Standard 50kg Weighing & Commercial Split Engine
+## 🏪 Shop Owner Loose Stock & 50 kg Bag Conversion
 
-When unweighed farmer produce is brought to the scale:
-$$\text{Total Net Weight (kg)} = (\text{Sold Whole Bags} \times 50) + \text{Residual Loose (kg)}$$
-- **Buyer Billing:** Billed strictly for whole 50 kg bags under an auto-generated Bill Number.
-- **Farmer Account Settlement:** Farmer is credited for both whole bags and residual loose weight.
-- **Shop Loose Stock:** Residual loose stock ($0 \le \text{loose} < 50\text{ kg}$) is deposited into Shop Loose Inventory mapped to the farmer's ledger.
+- **Credited to Shop Owner:** Residual loose quantities (`kg`) from farmer weighings are pooled and credited to the **Shop Owner** (not individual farmers).
+- **Inspect First, Convert to 50 kg Bags:** View all collected loose kg entries per commodity with a live 50 kg conversion preview (`e.g. 229 kg = 4 × 50 kg Bags + 29 kg remaining`), then click **"Convert All (50 kg Bags)"** or convert a custom number of bags.
+- **Shop Stock & Sales Tracking:** Converted 50 kg batches (`SL-UD-01`, etc.) appear in **Shop Stock** as `Weighed (Not Sold)` and can be sold to APMC buyers with a Shop Bill No. just like farmer stock.
 
 ---
 
-## 📊 Two-Way Excel Synchronization (SheetJS)
+## 🚚 Outward Stock Dispatches & Gate Passes
 
-Export your complete APMC ledger to a formatted Excel workbook with one click:
-- `Inward_Produce`
-- `Outward_Dispatches`
+- Record stock leaving the godown with auto-generated Gate Pass numbers (`OUT-2026-0001`), vehicle/truck number, consignee, and printable Delivery Challan.
+
+---
+
+## 📊 Multi-Sheet Excel Export (SheetJS)
+
+One-click export creates a multi-sheet `.xlsx` workbook containing:
+- `Inward_Stock_Ledger`
+- `Shop_50kg_Converted_Stock`
+- `Shop_Owner_Loose_Pool`
 - `Sales_Audit_Ledger`
-- `Master_Farmers`
-- `Master_Commodities`
+- `Outward_Dispatches`
 
 ---
 
-## 🚀 Live Demo
-Access the live platform on GitHub Pages:
+## 🚀 Live Access
 **[https://smpneel0212-commits.github.io/GTCO-STOCK-TRACKEr/](https://smpneel0212-commits.github.io/GTCO-STOCK-TRACKEr/)**
-
-* **Username:** `SHARNU PATIL` *(case-insensitive)*  
-* **Password:** `02161301`
-
----
-
-## 📄 License
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+- **Username:** `SHARNU PATIL` *(case-insensitive)*
+- **Password:** `02161301`

@@ -2,7 +2,10 @@
  * GTCO Stock Tracker - APMC Agent Ledger & Inventory Platform
  * Master-driven architecture inspired by Paisabhai.
  * Protected with Paisabhai Cross-Device Access Lock (SHARNU PATIL / 02161301).
- * Pre-loaded with official Mandi Urad (Black Gram) entries from Neelahalli / Bamnalli / Koknalli.
+ *
+ * Lifecycle Support:
+ * 1. Stored (Unweighed) -> 2. Weighed (Not Sold - Kept in Shop Stock) -> 3. Sold (Buyer + Optional Shop Bill No.)
+ * Residual loose stock (kg) is credited to SHOP OWNER and convertible into 50 kg bags in Shop Stock.
  */
 
 (function () {
@@ -15,7 +18,8 @@
     storageKey: 'gtco_auth_session_v1'
   };
 
-  const STORAGE_KEY = 'gtco_stock_tracker_v3';
+  const STORAGE_KEY = 'gtco_stock_tracker_v4';
+  const LEGACY_STORAGE_KEY_V3 = 'gtco_stock_tracker_v3';
 
   // Standard APMC Master Reference
   const STANDARD_APMC_COMMODITIES = [
@@ -59,48 +63,76 @@
     { id: 'buyer_shree', name: 'Shree Traders', contact: 'Anand Patil', license: 'APMC-MH-0412' }
   ];
 
-  // Official Inward Lots (264 Raw Bags Total)
-  const INITIAL_INWARD_LOTS = [
-    { lotId: 'U01', arrivalDateTime: '2026-09-20T10:00', farmerId: 'f_smpatil', commodityId: 'comm_ud', unweighedBags: 11, locationId: 'loc_bay_a', status: 'Weighed & Sold' },
-    { lotId: 'U02', arrivalDateTime: '2026-09-22T09:30', farmerId: 'f_raju_mankar', commodityId: 'comm_ud', unweighedBags: 14, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U03', arrivalDateTime: '2026-09-22T11:00', farmerId: 'f_baswaraj_sharnaiyya', commodityId: 'comm_ud', unweighedBags: 53, locationId: 'loc_godown_1', status: 'Stored (Unweighed)' },
-    { lotId: 'U04', arrivalDateTime: '2026-09-24T09:15', farmerId: 'f_smpatil', commodityId: 'comm_ud', unweighedBags: 16.5, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U05', arrivalDateTime: '2026-09-24T09:30', farmerId: 'f_smpatil', commodityId: 'comm_ud', unweighedBags: 63, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U06', arrivalDateTime: '2026-09-24T10:00', farmerId: 'f_anil_pujari', commodityId: 'comm_ud', unweighedBags: 15, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U07', arrivalDateTime: '2026-09-24T10:15', farmerId: 'f_devappa_k', commodityId: 'comm_ud', unweighedBags: 7, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U08', arrivalDateTime: '2026-09-24T10:30', farmerId: 'f_beerban_hola', commodityId: 'comm_ud', unweighedBags: 5, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U09', arrivalDateTime: '2026-09-24T10:45', farmerId: 'f_sharanu_post', commodityId: 'comm_ud', unweighedBags: 7.5, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U10', arrivalDateTime: '2026-09-24T11:00', farmerId: 'f_siddu_bamnalli', commodityId: 'comm_ud', unweighedBags: 3, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U11', arrivalDateTime: '2026-09-24T11:15', farmerId: 'f_jhangir_saab', commodityId: 'comm_ud', unweighedBags: 6, locationId: 'loc_godown_1', status: 'Stored (Unweighed)' },
-    { lotId: 'U12', arrivalDateTime: '2026-09-24T11:30', farmerId: 'f_chandamma_byader', commodityId: 'comm_ud', unweighedBags: 5, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U13', arrivalDateTime: '2026-09-24T11:45', farmerId: 'f_shankappa_malagi', commodityId: 'comm_ud', unweighedBags: 14, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U14', arrivalDateTime: '2026-09-24T12:00', farmerId: 'f_kalappa_madival', commodityId: 'comm_ud', unweighedBags: 9, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U15', arrivalDateTime: '2026-09-24T12:15', farmerId: 'f_jagadevi_patil', commodityId: 'comm_ud', unweighedBags: 5, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U16', arrivalDateTime: '2026-09-24T12:30', farmerId: 'f_marthand_pujari', commodityId: 'comm_ud', unweighedBags: 18, locationId: 'loc_godown_1', status: 'Stored (Unweighed)' },
-    { lotId: 'U17', arrivalDateTime: '2026-09-24T12:45', farmerId: 'f_nagappa_ambanna', commodityId: 'comm_ud', unweighedBags: 8, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U18', arrivalDateTime: '2026-09-24T13:00', farmerId: 'f_baswaraj_devar', commodityId: 'comm_ud', unweighedBags: 3, locationId: 'loc_godown_1', status: 'Weighed & Sold' },
-    { lotId: 'U19', arrivalDateTime: '2026-09-24T13:15', farmerId: 'f_kashappa_byader', commodityId: 'comm_ud', unweighedBags: 1, locationId: 'loc_godown_1', status: 'Weighed & Sold' }
-  ];
+  // Helper to build initial seeded lot with full lifecycle metadata
+  function buildSeedData() {
+    const soldSpecs = [
+      { lotId: 'U01', date: '2026-09-20T10:00', soldAt: '2026-09-20T16:00', farmerId: 'f_smpatil', raw: 11, bags: 11, loose: 0, loc: 'loc_bay_a', rate: 7500 },
+      { lotId: 'U02', date: '2026-09-22T09:30', soldAt: '2026-09-22T15:30', farmerId: 'f_raju_mankar', raw: 14, bags: 19, loose: 7, loc: 'loc_godown_1', rate: 7500 },
+      { lotId: 'U03', date: '2026-09-22T11:00', soldAt: '', farmerId: 'f_baswaraj_sharnaiyya', raw: 53, bags: 0, loose: 0, loc: 'loc_godown_1', rate: 0, unweighed: true },
+      { lotId: 'U04', date: '2026-09-24T09:15', soldAt: '2026-09-24T14:00', farmerId: 'f_smpatil', raw: 16.5, bags: 17, loose: 39, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U05', date: '2026-09-24T09:30', soldAt: '2026-09-24T14:30', farmerId: 'f_smpatil', raw: 63, bags: 63, loose: 10, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U06', date: '2026-09-24T10:00', soldAt: '2026-09-24T14:45', farmerId: 'f_anil_pujari', raw: 15, bags: 20, loose: 13, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U07', date: '2026-09-24T10:15', soldAt: '2026-09-24T15:00', farmerId: 'f_devappa_k', raw: 7, bags: 9, loose: 5, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U08', date: '2026-09-24T10:30', soldAt: '2026-09-24T15:15', farmerId: 'f_beerban_hola', raw: 5, bags: 6, loose: 1, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U09', date: '2026-09-24T10:45', soldAt: '2026-09-24T15:30', farmerId: 'f_sharanu_post', raw: 7.5, bags: 10, loose: 3, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U10', date: '2026-09-24T11:00', soldAt: '2026-09-24T15:45', farmerId: 'f_siddu_bamnalli', raw: 3, bags: 4, loose: 16, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U11', date: '2026-09-24T11:15', soldAt: '', farmerId: 'f_jhangir_saab', raw: 6, bags: 0, loose: 0, loc: 'loc_godown_1', rate: 0, unweighed: true },
+      { lotId: 'U12', date: '2026-09-24T11:30', soldAt: '2026-09-24T16:00', farmerId: 'f_chandamma_byader', raw: 5, bags: 6, loose: 2, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U13', date: '2026-09-24T11:45', soldAt: '2026-09-24T16:15', farmerId: 'f_shankappa_malagi', raw: 14, bags: 18, loose: 18, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U14', date: '2026-09-24T12:00', soldAt: '2026-09-24T16:30', farmerId: 'f_kalappa_madival', raw: 9, bags: 11, loose: 13, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U15', date: '2026-09-24T12:15', soldAt: '2026-09-24T16:45', farmerId: 'f_jagadevi_patil', raw: 5, bags: 7, loose: 8, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U16', date: '2026-09-24T12:30', soldAt: '', farmerId: 'f_marthand_pujari', raw: 18, bags: 0, loose: 0, loc: 'loc_godown_1', rate: 0, unweighed: true },
+      { lotId: 'U17', date: '2026-09-24T12:45', soldAt: '2026-09-24T17:00', farmerId: 'f_nagappa_ambanna', raw: 8, bags: 8, loose: 25, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U18', date: '2026-09-24T13:00', soldAt: '2026-09-24T17:15', farmerId: 'f_baswaraj_devar', raw: 3, bags: 3, loose: 46, loc: 'loc_godown_1', rate: 7600 },
+      { lotId: 'U19', date: '2026-09-24T13:15', soldAt: '2026-09-24T17:30', farmerId: 'f_kashappa_byader', raw: 1, bags: 1, loose: 23, loc: 'loc_godown_1', rate: 7600 }
+    ];
 
-  // Official Sales Ledger (213 Kuntal Bags + 229 kg Residual Loose)
-  const INITIAL_SALES = [
-    { billNumber: 'BILL-2026-0001', dateTime: '2026-09-20T16:00', buyerId: 'buyer_mandi', lotId: 'U01', farmerId: 'f_smpatil', commodityId: 'comm_ud', soldBags: 11, residualLooseKg: 0, ratePerQtl: 7500, totalBuyerPayable: (11 * 100 * 7500) / 100 },
-    { billNumber: 'BILL-2026-0002', dateTime: '2026-09-22T15:30', buyerId: 'buyer_mandi', lotId: 'U02', farmerId: 'f_raju_mankar', commodityId: 'comm_ud', soldBags: 19, residualLooseKg: 7, ratePerQtl: 7500, totalBuyerPayable: (19 * 100 * 7500) / 100 },
-    { billNumber: 'BILL-2026-0003', dateTime: '2026-09-24T14:00', buyerId: 'buyer_mandi', lotId: 'U04', farmerId: 'f_smpatil', commodityId: 'comm_ud', soldBags: 17, residualLooseKg: 39, ratePerQtl: 7600, totalBuyerPayable: (17 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0004', dateTime: '2026-09-24T14:30', buyerId: 'buyer_mandi', lotId: 'U05', farmerId: 'f_smpatil', commodityId: 'comm_ud', soldBags: 63, residualLooseKg: 10, ratePerQtl: 7600, totalBuyerPayable: (63 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0005', dateTime: '2026-09-24T14:45', buyerId: 'buyer_mandi', lotId: 'U06', farmerId: 'f_anil_pujari', commodityId: 'comm_ud', soldBags: 20, residualLooseKg: 13, ratePerQtl: 7600, totalBuyerPayable: (20 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0006', dateTime: '2026-09-24T15:00', buyerId: 'buyer_mandi', lotId: 'U07', farmerId: 'f_devappa_k', commodityId: 'comm_ud', soldBags: 9, residualLooseKg: 5, ratePerQtl: 7600, totalBuyerPayable: (9 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0007', dateTime: '2026-09-24T15:15', buyerId: 'buyer_mandi', lotId: 'U08', farmerId: 'f_beerban_hola', commodityId: 'comm_ud', soldBags: 6, residualLooseKg: 1, ratePerQtl: 7600, totalBuyerPayable: (6 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0008', dateTime: '2026-09-24T15:30', buyerId: 'buyer_mandi', lotId: 'U09', farmerId: 'f_sharanu_post', commodityId: 'comm_ud', soldBags: 10, residualLooseKg: 3, ratePerQtl: 7600, totalBuyerPayable: (10 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0009', dateTime: '2026-09-24T15:45', buyerId: 'buyer_mandi', lotId: 'U10', farmerId: 'f_siddu_bamnalli', commodityId: 'comm_ud', soldBags: 4, residualLooseKg: 16, ratePerQtl: 7600, totalBuyerPayable: (4 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0010', dateTime: '2026-09-24T16:00', buyerId: 'buyer_mandi', lotId: 'U12', farmerId: 'f_chandamma_byader', commodityId: 'comm_ud', soldBags: 6, residualLooseKg: 2, ratePerQtl: 7600, totalBuyerPayable: (6 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0011', dateTime: '2026-09-24T16:15', buyerId: 'buyer_mandi', lotId: 'U13', farmerId: 'f_shankappa_malagi', commodityId: 'comm_ud', soldBags: 18, residualLooseKg: 18, ratePerQtl: 7600, totalBuyerPayable: (18 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0012', dateTime: '2026-09-24T16:30', buyerId: 'buyer_mandi', lotId: 'U14', farmerId: 'f_kalappa_madival', commodityId: 'comm_ud', soldBags: 11, residualLooseKg: 13, ratePerQtl: 7600, totalBuyerPayable: (11 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0013', dateTime: '2026-09-24T16:45', buyerId: 'buyer_mandi', lotId: 'U15', farmerId: 'f_jagadevi_patil', commodityId: 'comm_ud', soldBags: 7, residualLooseKg: 8, ratePerQtl: 7600, totalBuyerPayable: (7 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0014', dateTime: '2026-09-24T17:00', buyerId: 'buyer_mandi', lotId: 'U17', farmerId: 'f_nagappa_ambanna', commodityId: 'comm_ud', soldBags: 8, residualLooseKg: 25, ratePerQtl: 7600, totalBuyerPayable: (8 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0015', dateTime: '2026-09-24T17:15', buyerId: 'buyer_mandi', lotId: 'U18', farmerId: 'f_baswaraj_devar', commodityId: 'comm_ud', soldBags: 3, residualLooseKg: 46, ratePerQtl: 7600, totalBuyerPayable: (3 * 100 * 7600) / 100 },
-    { billNumber: 'BILL-2026-0016', dateTime: '2026-09-24T17:30', buyerId: 'buyer_mandi', lotId: 'U19', farmerId: 'f_kashappa_byader', commodityId: 'comm_ud', soldBags: 1, residualLooseKg: 23, ratePerQtl: 7600, totalBuyerPayable: (1 * 100 * 7600) / 100 }
-  ];
+    const inwardLots = [];
+    const sales = [];
+
+    soldSpecs.forEach((spec, idx) => {
+      const payable = (spec.bags * 100 * spec.rate) / 100;
+      const isUnweighed = Boolean(spec.unweighed);
+      inwardLots.push({
+        lotId: spec.lotId,
+        arrivalDateTime: spec.date,
+        farmerId: spec.farmerId,
+        commodityId: 'comm_ud',
+        unweighedBags: spec.raw,
+        locationId: spec.loc,
+        status: isUnweighed ? 'Stored (Unweighed)' : 'Sold',
+        weighedBags: spec.bags,
+        weighUnitKg: 100,
+        residualLooseKg: spec.loose,
+        weighedDateTime: isUnweighed ? '' : spec.soldAt,
+        buyerId: isUnweighed ? '' : 'buyer_mandi',
+        billNumber: '', // Blank space by default matching user CSV
+        ratePerQtl: spec.rate,
+        totalBuyerPayable: payable,
+        soldDateTime: spec.soldAt
+      });
+
+      if (!isUnweighed) {
+        sales.push({
+          id: `sale_seed_${idx + 1}`,
+          ownerType: 'farmer',
+          lotId: spec.lotId,
+          farmerId: spec.farmerId,
+          commodityId: 'comm_ud',
+          buyerId: 'buyer_mandi',
+          billNumber: '', // Blank space by default matching user CSV
+          dateTime: spec.soldAt,
+          soldBags: spec.bags,
+          bagSizeKg: 100,
+          residualLooseKg: spec.loose,
+          ratePerQtl: spec.rate,
+          totalBuyerPayable: payable
+        });
+      }
+    });
+
+    return { inwardLots, sales };
+  }
 
   class MandiApp {
     constructor() {
@@ -111,36 +143,126 @@
         text: '',
         farmerId: '',
         commodityId: '',
+        buyerId: '',
         locationId: '',
         status: ''
       };
       this.quickAddCallback = null;
       this.isAuthenticated = false;
+      this.editingBillKey = null;
     }
 
     loadState() {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
+      const savedV4 = localStorage.getItem(STORAGE_KEY);
+      if (savedV4) {
         try {
-          const parsed = JSON.parse(saved);
-          if (parsed && parsed.inwardLots && parsed.inwardLots.length > 0) {
+          const parsed = JSON.parse(savedV4);
+          if (parsed && Array.isArray(parsed.inwardLots)) {
             if (!parsed.outwardDispatches) parsed.outwardDispatches = [];
+            if (!parsed.looseConversions) parsed.looseConversions = [];
+            if (!parsed.shopStockLots) parsed.shopStockLots = [];
             return parsed;
           }
         } catch (e) {
-          console.error('Failed to parse storage, loading defaults', e);
+          console.error('Failed to parse v4 storage', e);
         }
       }
-      return {
-        schemaVersion: 3,
-        inwardLots: JSON.parse(JSON.stringify(INITIAL_INWARD_LOTS)),
+
+      // Check legacy v3 storage and migrate without losing any user entries
+      const savedV3 = localStorage.getItem(LEGACY_STORAGE_KEY_V3);
+      if (savedV3) {
+        try {
+          const v3 = JSON.parse(savedV3);
+          if (v3 && Array.isArray(v3.inwardLots) && v3.inwardLots.length > 0) {
+            const migrated = this.migrateV3ToV4(v3);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
+          }
+        } catch (e) {
+          console.error('Failed to migrate v3 storage', e);
+        }
+      }
+
+      const seed = buildSeedData();
+      const freshState = {
+        schemaVersion: 4,
+        inwardLots: seed.inwardLots,
         outwardDispatches: [],
-        sales: JSON.parse(JSON.stringify(INITIAL_SALES)),
+        sales: seed.sales,
+        looseConversions: [],
+        shopStockLots: [],
         masters: {
           farmers: JSON.parse(JSON.stringify(INITIAL_FARMERS)),
           commodities: JSON.parse(JSON.stringify(STANDARD_APMC_COMMODITIES)),
           locations: JSON.parse(JSON.stringify(INITIAL_LOCATIONS)),
           buyers: JSON.parse(JSON.stringify(INITIAL_BUYERS))
+        }
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(freshState));
+      return freshState;
+    }
+
+    migrateV3ToV4(v3) {
+      const commodities = (v3.masters && v3.masters.commodities) || STANDARD_APMC_COMMODITIES;
+      const oldSales = Array.isArray(v3.sales) ? v3.sales : [];
+
+      const migratedLots = v3.inwardLots.map(lot => {
+        const comm = commodities.find(c => c.id === lot.commodityId);
+        const unitKg = (comm && comm.unitKg) ? comm.unitKg : 100;
+        const sale = oldSales.find(s => s.lotId === lot.lotId);
+        const isSold = lot.status === 'Weighed & Sold' || lot.status === 'Sold' || Boolean(sale);
+
+        return {
+          lotId: lot.lotId,
+          arrivalDateTime: lot.arrivalDateTime || '',
+          farmerId: lot.farmerId,
+          commodityId: lot.commodityId,
+          unweighedBags: lot.unweighedBags,
+          locationId: lot.locationId,
+          status: isSold ? 'Sold' : (lot.status === 'Weighed (Not Sold)' ? 'Weighed (Not Sold)' : 'Stored (Unweighed)'),
+          weighedBags: sale ? sale.soldBags : (lot.weighedBags || 0),
+          weighUnitKg: lot.weighUnitKg || unitKg,
+          residualLooseKg: sale ? (sale.residualLooseKg || 0) : (lot.residualLooseKg || 0),
+          weighedDateTime: lot.weighedDateTime || (sale ? sale.dateTime : ''),
+          buyerId: sale ? (sale.buyerId || '') : (lot.buyerId || ''),
+          billNumber: sale ? (sale.billNumber || '') : (lot.billNumber || ''),
+          ratePerQtl: sale ? (sale.ratePerQtl || 0) : (lot.ratePerQtl || 0),
+          totalBuyerPayable: sale ? (sale.totalBuyerPayable || 0) : (lot.totalBuyerPayable || 0),
+          soldDateTime: sale ? (sale.dateTime || '') : (lot.soldDateTime || '')
+        };
+      });
+
+      const migratedSales = oldSales.map((s, idx) => {
+        const comm = commodities.find(c => c.id === s.commodityId);
+        return {
+          id: s.id || `sale_mig_${idx}_${Date.now()}`,
+          ownerType: s.ownerType || 'farmer',
+          lotId: s.lotId,
+          farmerId: s.farmerId,
+          commodityId: s.commodityId,
+          buyerId: s.buyerId || '',
+          billNumber: s.billNumber || '',
+          dateTime: s.dateTime || '',
+          soldBags: s.soldBags || 0,
+          bagSizeKg: s.bagSizeKg || (comm ? comm.unitKg : 100),
+          residualLooseKg: s.residualLooseKg || 0,
+          ratePerQtl: s.ratePerQtl || 0,
+          totalBuyerPayable: s.totalBuyerPayable || 0
+        };
+      });
+
+      return {
+        schemaVersion: 4,
+        inwardLots: migratedLots,
+        outwardDispatches: v3.outwardDispatches || [],
+        sales: migratedSales,
+        looseConversions: v3.looseConversions || [],
+        shopStockLots: v3.shopStockLots || [],
+        masters: v3.masters || {
+          farmers: INITIAL_FARMERS,
+          commodities: STANDARD_APMC_COMMODITIES,
+          locations: INITIAL_LOCATIONS,
+          buyers: INITIAL_BUYERS
         }
       };
     }
@@ -239,19 +361,21 @@
     }
 
     // -------------------------------------------------------------
-    // INITIALIZATION
+    // INITIALIZATION & NAVIGATION
     // -------------------------------------------------------------
     init() {
       this.populateFilterDropdowns();
       this.renderAll();
       this.initLucide();
-      
+
       const dtInput = document.getElementById('inward-datetime');
-      if (dtInput) {
-        const now = new Date();
-        const offset = now.getTimezoneOffset() * 60000;
-        dtInput.value = (new Date(now - offset)).toISOString().slice(0, 16);
-      }
+      if (dtInput) dtInput.value = this.getLocalDatetimeNow();
+    }
+
+    getLocalDatetimeNow() {
+      const now = new Date();
+      const offset = now.getTimezoneOffset() * 60000;
+      return new Date(now - offset).toISOString().slice(0, 16);
     }
 
     initLucide() {
@@ -260,9 +384,6 @@
       }
     }
 
-    // -------------------------------------------------------------
-    // NAVIGATION
-    // -------------------------------------------------------------
     navigate(viewName) {
       this.currentView = viewName;
       document.querySelectorAll('.view-panel').forEach(p => p.classList.remove('active'));
@@ -294,9 +415,6 @@
       this.initLucide();
     }
 
-    // -------------------------------------------------------------
-    // MODAL CONTROLS
-    // -------------------------------------------------------------
     openModal(id) {
       const modal = document.getElementById(id);
       if (modal) {
@@ -358,14 +476,13 @@
       this.closeModal('modal-farmer');
       this.populateFilterDropdowns();
       this.populateInwardDropdowns();
-      this.renderMasterFarmers();
+      this.renderAll();
 
       if (this.quickAddCallback === 'farmer') {
         const select = document.getElementById('inward-farmer');
         if (select) select.value = id;
         this.quickAddCallback = null;
       }
-      this.initLucide();
     }
 
     deleteFarmer(id) {
@@ -382,11 +499,10 @@
       this.renderAll();
     }
 
-    // Commodities
     openCommodityModal(isQuickAdd = false) {
       document.getElementById('form-master-commodity').reset();
       document.getElementById('commodity-edit-id').value = '';
-      document.getElementById('commodity-input-unit').value = '100';
+      document.getElementById('commodity-input-unit').value = '50';
       document.getElementById('modal-commodity-title').textContent = 'Add New Commodity';
       this.quickAddCallback = isQuickAdd ? 'commodity' : null;
       this.openModal('modal-commodity');
@@ -400,7 +516,7 @@
       document.getElementById('commodity-input-prefix').value = comm.prefix;
       document.getElementById('commodity-input-name').value = comm.name;
       document.getElementById('commodity-input-local').value = comm.localName || '';
-      document.getElementById('commodity-input-unit').value = comm.unitKg || 100;
+      document.getElementById('commodity-input-unit').value = comm.unitKg || 50;
       document.getElementById('modal-commodity-title').textContent = 'Edit Commodity';
       this.openModal('modal-commodity');
     }
@@ -412,7 +528,7 @@
       const prefix = document.getElementById('commodity-input-prefix').value.trim().toUpperCase();
       const name = document.getElementById('commodity-input-name').value.trim();
       const localName = document.getElementById('commodity-input-local').value.trim();
-      const unitKg = parseFloat(document.getElementById('commodity-input-unit').value) || 100;
+      const unitKg = parseFloat(document.getElementById('commodity-input-unit').value) || 50;
 
       const existingIndex = this.state.masters.commodities.findIndex(c => c.id === id);
       const commObj = { id, code, prefix, name, localName, unitKg };
@@ -427,7 +543,7 @@
       this.closeModal('modal-commodity');
       this.populateFilterDropdowns();
       this.populateInwardDropdowns();
-      this.renderMasterCommodities();
+      this.renderAll();
 
       if (this.quickAddCallback === 'commodity') {
         const select = document.getElementById('inward-commodity');
@@ -437,7 +553,6 @@
         }
         this.quickAddCallback = null;
       }
-      this.initLucide();
     }
 
     deleteCommodity(id) {
@@ -463,11 +578,9 @@
       this.saveState();
       this.populateFilterDropdowns();
       this.populateInwardDropdowns();
-      this.renderMasterCommodities();
-      this.initLucide();
+      this.renderAll();
     }
 
-    // Storage Locations
     openLocationModal(isQuickAdd = false) {
       document.getElementById('form-master-location').reset();
       document.getElementById('location-edit-id').value = '';
@@ -505,14 +618,13 @@
       this.closeModal('modal-location');
       this.populateFilterDropdowns();
       this.populateInwardDropdowns();
-      this.renderMasterLocations();
+      this.renderAll();
 
       if (this.quickAddCallback === 'location') {
         const select = document.getElementById('inward-location');
         if (select) select.value = id;
         this.quickAddCallback = null;
       }
-      this.initLucide();
     }
 
     deleteLocation(id) {
@@ -525,7 +637,6 @@
       this.renderAll();
     }
 
-    // Buyers
     openBuyerModal(isQuickAdd = false) {
       document.getElementById('form-master-buyer').reset();
       document.getElementById('buyer-edit-id').value = '';
@@ -563,15 +674,15 @@
 
       this.saveState();
       this.closeModal('modal-buyer');
-      this.populateBuyerDropdown();
-      this.renderMasterBuyers();
+      this.populateFilterDropdowns();
+      this.populateBuyerDropdown('sell-buyer');
+      this.renderAll();
 
       if (this.quickAddCallback === 'buyer') {
-        const select = document.getElementById('sale-buyer');
+        const select = document.getElementById('sell-buyer');
         if (select) select.value = id;
         this.quickAddCallback = null;
       }
-      this.initLucide();
     }
 
     deleteBuyer(id) {
@@ -579,12 +690,13 @@
       if (!buyer) return;
       this.state.masters.buyers = this.state.masters.buyers.filter(b => b.id !== id);
       this.saveState();
-      this.populateBuyerDropdown();
-      this.renderMasterBuyers();
+      this.populateFilterDropdowns();
+      this.populateBuyerDropdown('sell-buyer');
+      this.renderAll();
     }
 
     // -------------------------------------------------------------
-    // LOT ID & GATE PASS NUMBER GENERATOR
+    // SEQUENCE GENERATORS & STOCK HELPERS
     // -------------------------------------------------------------
     getNextLotId(commodityId) {
       const comm = this.state.masters.commodities.find(c => c.id === commodityId);
@@ -599,17 +711,18 @@
       return `${prefix}${(maxNum + 1).toString().padStart(2, '0')}`;
     }
 
-    getNextBillNumber() {
-      const year = new Date().getFullYear();
-      let maxSeq = 16;
-      this.state.sales.forEach(s => {
-        const match = s.billNumber && s.billNumber.match(/BILL-\d+-(\d+)/);
-        if (match) {
-          const seq = parseInt(match[1], 10);
-          if (seq > maxSeq) maxSeq = seq;
+    getNextShopLotId(commodityId) {
+      const comm = this.state.masters.commodities.find(c => c.id === commodityId);
+      const code = comm && comm.code ? comm.code : 'GEN';
+      const prefix = `SL-${code}-`;
+      let maxNum = 0;
+      (this.state.shopStockLots || []).forEach(sl => {
+        if (sl.shopLotId && sl.shopLotId.startsWith(prefix)) {
+          const num = parseInt(sl.shopLotId.slice(prefix.length), 10);
+          if (!isNaN(num) && num > maxNum) maxNum = num;
         }
       });
-      return `BILL-${year}-${(maxSeq + 1).toString().padStart(4, '0')}`;
+      return `${prefix}${(maxNum + 1).toString().padStart(2, '0')}`;
     }
 
     getNextGatePassNumber() {
@@ -634,8 +747,43 @@
     getLotAvailableBags(lotId) {
       const lot = this.state.inwardLots.find(l => l.lotId === lotId);
       if (!lot) return 0;
-      const outwardBags = this.getLotOutwardBags(lotId);
-      return Math.max(0, lot.unweighedBags - outwardBags);
+      const baseBags = (lot.status === 'Weighed (Not Sold)' || lot.status === 'Sold') && lot.weighedBags > 0
+        ? lot.weighedBags
+        : lot.unweighedBags;
+      return Math.max(0, baseBags - this.getLotOutwardBags(lotId));
+    }
+
+    // Shop Owner Loose Stock Summary per Commodity (in kgs -> 50 kg bags)
+    getLoosePoolByCommodity() {
+      const pool = {};
+
+      // Sum residual loose from all weighed/sold farmer lots (credited to Shop Owner)
+      this.state.inwardLots.forEach(lot => {
+        if ((lot.status === 'Weighed (Not Sold)' || lot.status === 'Sold') && (lot.residualLooseKg || 0) > 0) {
+          if (!pool[lot.commodityId]) {
+            pool[lot.commodityId] = { commodityId: lot.commodityId, totalCollectedKg: 0, totalConvertedKg: 0 };
+          }
+          pool[lot.commodityId].totalCollectedKg += parseFloat(lot.residualLooseKg) || 0;
+        }
+      });
+
+      // Subtract conversions into 50 kg bags
+      (this.state.looseConversions || []).forEach(conv => {
+        if (!pool[conv.commodityId]) {
+          pool[conv.commodityId] = { commodityId: conv.commodityId, totalCollectedKg: 0, totalConvertedKg: 0 };
+        }
+        pool[conv.commodityId].totalConvertedKg += parseFloat(conv.kgUsed) || 0;
+      });
+
+      Object.values(pool).forEach(entry => {
+        entry.totalCollectedKg = Math.round(entry.totalCollectedKg * 100) / 100;
+        entry.totalConvertedKg = Math.round(entry.totalConvertedKg * 100) / 100;
+        entry.availableKg = Math.max(0, Math.round((entry.totalCollectedKg - entry.totalConvertedKg) * 100) / 100);
+        entry.convertible50KgBags = Math.floor(entry.availableKg / 50);
+        entry.remainingAfterConvKg = Math.round((entry.availableKg % 50) * 100) / 100;
+      });
+
+      return pool;
     }
 
     // -------------------------------------------------------------
@@ -654,6 +802,14 @@
         this.state.masters.commodities.map(c => `<option value="${c.id}">${this.escape(c.name)} (${c.localName || c.code})</option>`).join('');
       commSelect.value = currentComm;
 
+      const buyerSelect = document.getElementById('filter-buyer');
+      if (buyerSelect) {
+        const currentBuyer = buyerSelect.value;
+        buyerSelect.innerHTML = `<option value="">🤝 All Buyers (${this.state.masters.buyers.length})</option>` +
+          this.state.masters.buyers.map(b => `<option value="${b.id}">${this.escape(b.name)}</option>`).join('');
+        buyerSelect.value = currentBuyer;
+      }
+
       const locSelect = document.getElementById('filter-location');
       const currentLoc = locSelect.value;
       locSelect.innerHTML = `<option value="">📍 All Locations</option>` +
@@ -669,8 +825,6 @@
       const commSelect = document.getElementById('inward-commodity');
       commSelect.innerHTML = `<option value="" disabled selected>-- Select Commodity --</option>` +
         this.state.masters.commodities.map(c => `<option value="${c.id}">${this.escape(c.name)} [${c.localName || c.code}] - ${c.unitKg}kg</option>`).join('');
-      
-      // Default to Urad if available
       const uradComm = this.state.masters.commodities.find(c => c.code === 'UD');
       if (uradComm) commSelect.value = uradComm.id;
 
@@ -680,28 +834,25 @@
       if (this.state.masters.locations.length > 0) locSelect.value = this.state.masters.locations[0].id;
     }
 
-    populateBuyerDropdown() {
-      const buyerSelect = document.getElementById('sale-buyer');
-      buyerSelect.innerHTML = `<option value="" disabled selected>-- Select Buyer --</option>` +
+    populateBuyerDropdown(selectId = 'sell-buyer') {
+      const buyerSelect = document.getElementById(selectId);
+      if (!buyerSelect) return;
+      buyerSelect.innerHTML = `<option value="" disabled selected>-- Select APMC Buyer --</option>` +
         this.state.masters.buyers.map(b => `<option value="${b.id}">${this.escape(b.name)}</option>`).join('');
-      if (this.state.masters.buyers.length > 0) buyerSelect.value = this.state.masters.buyers[0].id;
     }
 
     updateInwardLotPreview() {
       const commId = document.getElementById('inward-commodity').value;
       const preview = document.getElementById('inward-lot-preview');
-      if (commId) {
-        preview.value = this.getNextLotId(commId);
-      } else {
-        preview.value = 'Select Commodity';
-      }
+      preview.value = commId ? this.getNextLotId(commId) : 'Select Commodity';
     }
 
     // -------------------------------------------------------------
-    // INWARD SUBMISSION
+    // INWARD ENTRY SUBMISSION
     // -------------------------------------------------------------
     openNewInwardModal() {
       this.populateInwardDropdowns();
+      document.getElementById('inward-datetime').value = this.getLocalDatetimeNow();
       this.openModal('modal-inward');
       this.updateInwardLotPreview();
     }
@@ -719,6 +870,7 @@
         return;
       }
 
+      const comm = this.state.masters.commodities.find(c => c.id === commodityId);
       const lotId = this.getNextLotId(commodityId);
       const lotRecord = {
         lotId,
@@ -727,7 +879,16 @@
         unweighedBags,
         arrivalDateTime,
         locationId,
-        status: 'Stored (Unweighed)'
+        status: 'Stored (Unweighed)',
+        weighedBags: 0,
+        weighUnitKg: comm ? comm.unitKg : 50,
+        residualLooseKg: 0,
+        weighedDateTime: '',
+        buyerId: '',
+        billNumber: '',
+        ratePerQtl: 0,
+        totalBuyerPayable: 0,
+        soldDateTime: ''
       };
 
       this.state.inwardLots.unshift(lotRecord);
@@ -736,6 +897,492 @@
       document.getElementById('form-inward').reset();
       this.renderAll();
       this.navigate('inward');
+    }
+
+    // -------------------------------------------------------------
+    // WEIGHING WORKFLOW (SAVE AS WEIGHED NOT SOLD, OR WEIGH & SELL)
+    // -------------------------------------------------------------
+    openWeighModal(lotId) {
+      const lot = this.state.inwardLots.find(l => l.lotId === lotId);
+      if (!lot) return;
+
+      const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown' };
+      const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown', unitKg: 50 };
+
+      document.getElementById('weigh-lot-id').value = lot.lotId;
+      document.getElementById('weigh-display-lot').textContent = lot.lotId;
+      document.getElementById('weigh-display-farmer').textContent = farmer.name;
+      document.getElementById('weigh-display-commodity').textContent = `${comm.name} (${comm.localName || comm.code})`;
+      document.getElementById('weigh-display-rawbags').textContent = `${lot.unweighedBags} raw bags`;
+
+      const defaultUnit = comm.unitKg === 100 ? '100' : '50';
+      document.getElementById('weigh-unit-kg').value = defaultUnit;
+      document.getElementById('weigh-unit-label').textContent = defaultUnit;
+      document.getElementById('weigh-datetime').value = this.getLocalDatetimeNow();
+
+      const unitKg = parseInt(defaultUnit, 10);
+      const estBags = Math.floor(lot.unweighedBags);
+      document.getElementById('weigh-input-total-kg').value = estBags * unitKg;
+      document.getElementById('weigh-input-bags').value = estBags;
+      document.getElementById('weigh-input-loose').value = 0;
+
+      this.updateWeighCalculations();
+      this.openModal('modal-weigh');
+    }
+
+    handleWeighUnitChange() {
+      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      document.getElementById('weigh-unit-label').textContent = unitKg;
+      this.handleWeighTotalChange();
+    }
+
+    handleWeighTotalChange() {
+      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      const totalKg = parseFloat(document.getElementById('weigh-input-total-kg').value);
+      if (!isNaN(totalKg) && totalKg >= 0) {
+        const bags = Math.floor(totalKg / unitKg);
+        const loose = Math.round((totalKg % unitKg) * 100) / 100;
+        document.getElementById('weigh-input-bags').value = bags;
+        document.getElementById('weigh-input-loose').value = loose;
+      }
+      this.updateWeighCalculations();
+    }
+
+    handleWeighBagOrLooseChange() {
+      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      const bags = parseInt(document.getElementById('weigh-input-bags').value, 10) || 0;
+      const loose = parseFloat(document.getElementById('weigh-input-loose').value) || 0;
+      document.getElementById('weigh-input-total-kg').value = (bags * unitKg) + loose;
+      this.updateWeighCalculations();
+    }
+
+    updateWeighCalculations() {
+      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      const bags = parseInt(document.getElementById('weigh-input-bags').value, 10) || 0;
+      const loose = parseFloat(document.getElementById('weigh-input-loose').value) || 0;
+      const wholeKg = bags * unitKg;
+      const totalKg = wholeKg + loose;
+
+      document.getElementById('weigh-live-calc-text').textContent =
+        `Yield: ${bags} Whole Bags (${wholeKg} kg) + ${loose} kg Loose = ${totalKg} kg Total Net (${(totalKg / 100).toFixed(2)} Qtl)`;
+      document.getElementById('weigh-loose-notice-kg').textContent = `${loose} kg`;
+    }
+
+    handleWeighSubmit(e, sellImmediately = false) {
+      if (e) e.preventDefault();
+      const lotId = document.getElementById('weigh-lot-id').value;
+      const lot = this.state.inwardLots.find(l => l.lotId === lotId);
+      if (!lot) return;
+
+      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      const weighedBags = parseInt(document.getElementById('weigh-input-bags').value, 10);
+      const residualLooseKg = parseFloat(document.getElementById('weigh-input-loose').value);
+      const weighedDateTime = document.getElementById('weigh-datetime').value;
+
+      if (isNaN(weighedBags) || weighedBags < 0 || isNaN(residualLooseKg) || residualLooseKg < 0) {
+        alert('Please enter valid bag and loose weights.');
+        return;
+      }
+
+      lot.weighedBags = weighedBags;
+      lot.weighUnitKg = unitKg;
+      lot.residualLooseKg = residualLooseKg;
+      lot.weighedDateTime = weighedDateTime;
+      lot.status = 'Weighed (Not Sold)';
+
+      this.saveState();
+      this.closeModal('modal-weigh');
+      this.renderAll();
+
+      if (sellImmediately) {
+        this.openSellModal('farmer', lot.lotId);
+      }
+    }
+
+    // -------------------------------------------------------------
+    // SELLING WORKFLOW (FARMER WEIGHED LOTS & SHOP 50KG LOTS)
+    // -------------------------------------------------------------
+    openSellModal(targetType, targetId) {
+      this.populateBuyerDropdown('sell-buyer');
+      document.getElementById('sell-target-type').value = targetType;
+      document.getElementById('sell-target-id').value = targetId;
+
+      let displayLot = '';
+      let displayOwner = '';
+      let commodityId = '';
+      let bags = 0;
+      let unitKg = 50;
+      let existingBuyerId = '';
+      let existingBill = '';
+      let existingRate = 7600;
+      let existingDate = this.getLocalDatetimeNow();
+      let isEdit = false;
+
+      if (targetType === 'farmer') {
+        const lot = this.state.inwardLots.find(l => l.lotId === targetId);
+        if (!lot) return;
+        const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown' };
+        displayLot = lot.lotId;
+        displayOwner = farmer.name;
+        commodityId = lot.commodityId;
+        bags = lot.weighedBags || Math.floor(lot.unweighedBags);
+        unitKg = lot.weighUnitKg || 100;
+        isEdit = lot.status === 'Sold';
+        existingBuyerId = lot.buyerId || '';
+        existingBill = lot.billNumber || '';
+        existingRate = lot.ratePerQtl || 7600;
+        if (lot.soldDateTime) existingDate = lot.soldDateTime.slice(0, 16);
+      } else {
+        const shopLot = (this.state.shopStockLots || []).find(sl => sl.id === targetId);
+        if (!shopLot) return;
+        displayLot = shopLot.shopLotId;
+        displayOwner = 'SHOP OWNER (50kg Loose Conv.)';
+        commodityId = shopLot.commodityId;
+        bags = shopLot.bags;
+        unitKg = shopLot.bagSizeKg || 50;
+        isEdit = shopLot.status === 'Sold';
+        existingBuyerId = shopLot.buyerId || '';
+        existingBill = shopLot.billNumber || '';
+        existingRate = shopLot.ratePerQtl || 7600;
+        if (shopLot.soldDateTime) existingDate = shopLot.soldDateTime.slice(0, 16);
+      }
+
+      const comm = this.state.masters.commodities.find(c => c.id === commodityId) || { name: 'Unknown' };
+
+      document.getElementById('sell-modal-title').textContent = isEdit
+        ? `Update Sale & Shop Bill (${displayLot})`
+        : `Sell Weighed Stock to Buyer (${displayLot})`;
+      document.getElementById('sell-display-lot').textContent = displayLot;
+      document.getElementById('sell-display-owner').textContent = displayOwner;
+      document.getElementById('sell-display-commodity').textContent = comm.name;
+      document.getElementById('sell-display-qty').textContent = `${bags} Bags (${bags * unitKg} kg)`;
+
+      const buyerEl = document.getElementById('sell-buyer');
+      if (existingBuyerId) {
+        buyerEl.value = existingBuyerId;
+      } else if (this.state.masters.buyers.length > 0) {
+        buyerEl.value = '';
+      }
+      document.getElementById('sell-bill-number').value = existingBill;
+      document.getElementById('sell-datetime').value = existingDate;
+      document.getElementById('sell-rate').value = existingRate;
+
+      this.updateSellAmountPreview();
+      this.openModal('modal-sell');
+    }
+
+    updateSellAmountPreview() {
+      const targetType = document.getElementById('sell-target-type').value;
+      const targetId = document.getElementById('sell-target-id').value;
+      const rate = parseFloat(document.getElementById('sell-rate').value) || 0;
+
+      let totalKg = 0;
+      if (targetType === 'farmer') {
+        const lot = this.state.inwardLots.find(l => l.lotId === targetId);
+        if (lot) totalKg = (lot.weighedBags || 0) * (lot.weighUnitKg || 100);
+      } else {
+        const sl = (this.state.shopStockLots || []).find(s => s.id === targetId);
+        if (sl) totalKg = sl.bags * (sl.bagSizeKg || 50);
+      }
+
+      const payable = (totalKg * rate) / 100;
+      document.getElementById('sell-buyer-amount').value =
+        `₹ ${payable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    handleSellSubmit(e) {
+      e.preventDefault();
+      const targetType = document.getElementById('sell-target-type').value;
+      const targetId = document.getElementById('sell-target-id').value;
+      const buyerId = document.getElementById('sell-buyer').value;
+      const billNumber = document.getElementById('sell-bill-number').value.trim();
+      const soldDateTime = document.getElementById('sell-datetime').value;
+      const ratePerQtl = parseFloat(document.getElementById('sell-rate').value) || 0;
+
+      if (!buyerId) {
+        alert('Please select which APMC buyer purchased this stock.');
+        return;
+      }
+
+      let saleRecord = null;
+
+      if (targetType === 'farmer') {
+        const lot = this.state.inwardLots.find(l => l.lotId === targetId);
+        if (!lot) return;
+
+        const unitKg = lot.weighUnitKg || 100;
+        const bags = lot.weighedBags || 0;
+        const totalBuyerPayable = (bags * unitKg * ratePerQtl) / 100;
+
+        lot.status = 'Sold';
+        lot.buyerId = buyerId;
+        lot.billNumber = billNumber;
+        lot.ratePerQtl = ratePerQtl;
+        lot.totalBuyerPayable = totalBuyerPayable;
+        lot.soldDateTime = soldDateTime;
+
+        // Update or insert corresponding sale record
+        const existingSale = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === lot.lotId);
+        if (existingSale) {
+          existingSale.buyerId = buyerId;
+          existingSale.billNumber = billNumber;
+          existingSale.dateTime = soldDateTime;
+          existingSale.soldBags = bags;
+          existingSale.bagSizeKg = unitKg;
+          existingSale.residualLooseKg = lot.residualLooseKg || 0;
+          existingSale.ratePerQtl = ratePerQtl;
+          existingSale.totalBuyerPayable = totalBuyerPayable;
+          saleRecord = existingSale;
+        } else {
+          saleRecord = {
+            id: `sale_${Date.now()}`,
+            ownerType: 'farmer',
+            lotId: lot.lotId,
+            farmerId: lot.farmerId,
+            commodityId: lot.commodityId,
+            buyerId,
+            billNumber,
+            dateTime: soldDateTime,
+            soldBags: bags,
+            bagSizeKg: unitKg,
+            residualLooseKg: lot.residualLooseKg || 0,
+            ratePerQtl,
+            totalBuyerPayable
+          };
+          this.state.sales.unshift(saleRecord);
+        }
+      } else {
+        const shopLot = (this.state.shopStockLots || []).find(sl => sl.id === targetId);
+        if (!shopLot) return;
+
+        const unitKg = shopLot.bagSizeKg || 50;
+        const bags = shopLot.bags;
+        const totalBuyerPayable = (bags * unitKg * ratePerQtl) / 100;
+
+        shopLot.status = 'Sold';
+        shopLot.buyerId = buyerId;
+        shopLot.billNumber = billNumber;
+        shopLot.ratePerQtl = ratePerQtl;
+        shopLot.totalBuyerPayable = totalBuyerPayable;
+        shopLot.soldDateTime = soldDateTime;
+
+        const existingSale = this.state.sales.find(s => s.ownerType === 'shop' && s.shopLotRefId === shopLot.id);
+        if (existingSale) {
+          existingSale.buyerId = buyerId;
+          existingSale.billNumber = billNumber;
+          existingSale.dateTime = soldDateTime;
+          existingSale.ratePerQtl = ratePerQtl;
+          existingSale.totalBuyerPayable = totalBuyerPayable;
+          saleRecord = existingSale;
+        } else {
+          saleRecord = {
+            id: `sale_shop_${Date.now()}`,
+            ownerType: 'shop',
+            shopLotRefId: shopLot.id,
+            lotId: shopLot.shopLotId,
+            farmerId: '',
+            commodityId: shopLot.commodityId,
+            buyerId,
+            billNumber,
+            dateTime: soldDateTime,
+            soldBags: bags,
+            bagSizeKg: unitKg,
+            residualLooseKg: 0,
+            ratePerQtl,
+            totalBuyerPayable
+          };
+          this.state.sales.unshift(saleRecord);
+        }
+      }
+
+      this.saveState();
+      this.closeModal('modal-sell');
+      this.renderAll();
+      if (saleRecord) this.showInvoiceSlip(saleRecord);
+    }
+
+    // -------------------------------------------------------------
+    // INLINE SHOP BILL NUMBER EDITING & DIRECT BILL FETCH
+    // -------------------------------------------------------------
+    startEditBill(billKey) {
+      this.editingBillKey = billKey;
+      this.renderAll();
+      setTimeout(() => {
+        const inp = document.getElementById(`inline-bill-input-${billKey}`);
+        if (inp) inp.focus();
+      }, 40);
+    }
+
+    cancelEditBill() {
+      this.editingBillKey = null;
+      this.renderAll();
+    }
+
+    saveInlineBill(targetType, targetId, inputId) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      const newBill = inp.value.trim();
+
+      if (targetType === 'farmer') {
+        const lot = this.state.inwardLots.find(l => l.lotId === targetId);
+        if (lot) lot.billNumber = newBill;
+        const sale = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === targetId);
+        if (sale) sale.billNumber = newBill;
+      } else if (targetType === 'shop') {
+        const sl = (this.state.shopStockLots || []).find(s => s.id === targetId);
+        if (sl) sl.billNumber = newBill;
+        const sale = this.state.sales.find(s => s.ownerType === 'shop' && s.shopLotRefId === targetId);
+        if (sale) sale.billNumber = newBill;
+      } else if (targetType === 'sale') {
+        const sale = this.state.sales.find(s => s.id === targetId);
+        if (sale) {
+          sale.billNumber = newBill;
+          if (sale.ownerType === 'farmer') {
+            const lot = this.state.inwardLots.find(l => l.lotId === sale.lotId);
+            if (lot) lot.billNumber = newBill;
+          } else {
+            const sl = (this.state.shopStockLots || []).find(s => s.id === sale.shopLotRefId);
+            if (sl) sl.billNumber = newBill;
+          }
+        }
+      }
+
+      this.editingBillKey = null;
+      this.saveState();
+      this.renderAll();
+    }
+
+    handleBillLookup(e) {
+      if (e) e.preventDefault();
+      const query = (document.getElementById('bill-lookup-input').value || '').trim().toLowerCase();
+      if (!query) return;
+
+      const match = this.state.sales.find(s => (s.billNumber || '').toLowerCase() === query)
+        || this.state.sales.find(s => (s.billNumber || '').toLowerCase().includes(query));
+
+      if (!match) {
+        alert(`No sold record found with Shop Bill Number matching "${query}".`);
+        return;
+      }
+
+      this.showInvoiceSlip(match);
+    }
+
+    fetchByBillNumber(billNumber) {
+      const match = this.state.sales.find(s => s.billNumber === billNumber);
+      if (match) this.showInvoiceSlip(match);
+    }
+
+    openBillByTarget(targetType, targetId) {
+      let match = null;
+      if (targetType === 'farmer') {
+        match = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === targetId);
+      } else if (targetType === 'shop') {
+        match = this.state.sales.find(s => s.ownerType === 'shop' && s.shopLotRefId === targetId);
+      } else if (targetType === 'sale') {
+        match = this.state.sales.find(s => s.id === targetId);
+      }
+      if (match) this.showInvoiceSlip(match);
+    }
+
+    renderBillCell(billNumber, targetType, targetId, keyPrefix) {
+      const billKey = `${keyPrefix}_${targetId}`;
+      const inputId = `inline-bill-input-${billKey}`;
+      const isEmpty = !billNumber || billNumber.trim() === '';
+      const isEditing = this.editingBillKey === billKey || isEmpty;
+
+      if (isEditing) {
+        return `
+          <div class="inline-flex items-center gap-1">
+            <input type="text" id="${inputId}" value="${this.escape(billNumber || '')}"
+              placeholder="Enter Bill #"
+              onkeydown="if(event.key==='Enter'){event.preventDefault(); app.saveInlineBill('${targetType}','${targetId}','${inputId}');}"
+              class="bill-input-inline">
+            <button type="button" onclick="app.saveInlineBill('${targetType}','${targetId}','${inputId}')" title="Save Bill #"
+              class="p-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold">
+              <i data-lucide="check" class="w-3 h-3"></i>
+            </button>
+            ${!isEmpty ? `
+              <button type="button" onclick="app.cancelEditBill()" title="Cancel"
+                class="p-1 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px]">
+                <i data-lucide="x" class="w-3 h-3"></i>
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      return `
+        <div class="inline-flex items-center gap-1">
+          <button type="button" onclick="app.openBillByTarget('${targetType}', '${targetId}')" title="Click to verify Buyer & Bill Slip"
+            class="px-2 py-0.5 rounded bg-blue-50 hover:bg-blue-100 border border-blue-200 font-mono font-bold text-xs text-blue-800 transition">
+            ${this.escape(billNumber)}
+          </button>
+          <button type="button" onclick="app.startEditBill('${billKey}')" title="Edit Bill #"
+            class="p-1 text-slate-400 hover:text-slate-700">
+            <i data-lucide="pencil" class="w-3 h-3"></i>
+          </button>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------
+    // SHOP OWNER LOOSE STOCK CONVERSION TO 50 KG BAGS
+    // -------------------------------------------------------------
+    convertLooseTo50KgBags(commodityId, convertAll = true) {
+      const pool = this.getLoosePoolByCommodity()[commodityId];
+      if (!pool || pool.convertible50KgBags <= 0) {
+        alert('Not enough loose stock (need at least 50 kg) to convert into a 50 kg bag.');
+        return;
+      }
+
+      let bagsToConvert = pool.convertible50KgBags;
+      if (!convertAll) {
+        const customInput = document.getElementById(`conv-bags-input-${commodityId}`);
+        bagsToConvert = customInput ? parseInt(customInput.value, 10) : pool.convertible50KgBags;
+      }
+
+      if (isNaN(bagsToConvert) || bagsToConvert <= 0 || bagsToConvert > pool.convertible50KgBags) {
+        alert(`Please enter between 1 and ${pool.convertible50KgBags} bags (50 kg each).`);
+        return;
+      }
+
+      const kgUsed = bagsToConvert * 50;
+      const now = this.getLocalDatetimeNow();
+      const shopLotId = this.getNextShopLotId(commodityId);
+      const shopLotRecordId = `shoplot_${Date.now()}`;
+
+      if (!this.state.looseConversions) this.state.looseConversions = [];
+      if (!this.state.shopStockLots) this.state.shopStockLots = [];
+
+      this.state.looseConversions.unshift({
+        id: `conv_${Date.now()}`,
+        dateTime: now,
+        commodityId,
+        bagsConverted: bagsToConvert,
+        bagSizeKg: 50,
+        kgUsed,
+        shopLotId
+      });
+
+      this.state.shopStockLots.unshift({
+        id: shopLotRecordId,
+        shopLotId,
+        dateTime: now,
+        commodityId,
+        bags: bagsToConvert,
+        bagSizeKg: 50,
+        totalKg: kgUsed,
+        status: 'Weighed (Not Sold)',
+        buyerId: '',
+        billNumber: '',
+        ratePerQtl: 0,
+        totalBuyerPayable: 0,
+        soldDateTime: ''
+      });
+
+      this.saveState();
+      this.renderAll();
     }
 
     // -------------------------------------------------------------
@@ -759,14 +1406,7 @@
         }).join('');
 
       document.getElementById('outward-gatepass').value = this.getNextGatePassNumber();
-      
-      const dtInput = document.getElementById('outward-datetime');
-      if (dtInput) {
-        const now = new Date();
-        const offset = now.getTimezoneOffset() * 60000;
-        dtInput.value = (new Date(now - offset)).toISOString().slice(0, 16);
-      }
-
+      document.getElementById('outward-datetime').value = this.getLocalDatetimeNow();
       document.getElementById('outward-bags').value = '';
       document.getElementById('outward-receiver').value = '';
       document.getElementById('outward-vehicle').value = '';
@@ -896,159 +1536,51 @@
       this.openModal('modal-outward-slip');
     }
 
+    showOutwardSlipById(id) {
+      const outward = (this.state.outwardDispatches || []).find(o => o.id === id);
+      if (outward) this.showOutwardSlip(outward);
+    }
+
     // -------------------------------------------------------------
-    // WEIGHING & SALE CHECKOUT
+    // INVOICE / BILL VERIFICATION SLIP
     // -------------------------------------------------------------
-    openWeighModal(lotId) {
-      const lot = this.state.inwardLots.find(l => l.lotId === lotId);
-      if (!lot) return;
-
-      const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown' };
-      const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown', unitKg: 100 };
-
-      this.populateBuyerDropdown();
-
-      document.getElementById('sale-lot-id').value = lot.lotId;
-      document.getElementById('sale-display-lot').textContent = lot.lotId;
-      document.getElementById('sale-display-farmer').textContent = farmer.name;
-      document.getElementById('sale-display-commodity').textContent = `${comm.name} (${comm.localName || comm.code})`;
-      document.getElementById('sale-display-rawbags').textContent = `${lot.unweighedBags} bags`;
-
-      const unitKg = comm.unitKg || 100;
-      const estimatedBags = Math.floor(lot.unweighedBags);
-      document.getElementById('sale-input-total-kg').value = estimatedBags * unitKg;
-      document.getElementById('sale-input-bags').value = estimatedBags;
-      document.getElementById('sale-input-loose').value = 0;
-      document.getElementById('sale-bill-number').value = this.getNextBillNumber();
-      document.getElementById('sale-rate').value = 7600;
-
-      this.updateSalePreviewCalculations();
-      this.openModal('modal-sale');
+    showInvoiceSlipBySaleId(saleId) {
+      const sale = this.state.sales.find(s => s.id === saleId);
+      if (sale) this.showInvoiceSlip(sale);
     }
 
-    handleScaleWeightChange() {
-      const lotId = document.getElementById('sale-lot-id').value;
-      const lot = this.state.inwardLots.find(l => l.lotId === lotId);
-      const comm = lot ? this.state.masters.commodities.find(c => c.id === lot.commodityId) : null;
-      const unitKg = comm && comm.unitKg ? comm.unitKg : 100;
-
-      const totalKg = parseFloat(document.getElementById('sale-input-total-kg').value);
-      if (!isNaN(totalKg) && totalKg >= 0) {
-        const wholeBags = Math.floor(totalKg / unitKg);
-        const loose = Math.round((totalKg % unitKg) * 100) / 100;
-        document.getElementById('sale-input-bags').value = wholeBags;
-        document.getElementById('sale-input-loose').value = loose;
-      }
-      this.updateSalePreviewCalculations();
-    }
-
-    handleBagOrLooseChange() {
-      const lotId = document.getElementById('sale-lot-id').value;
-      const lot = this.state.inwardLots.find(l => l.lotId === lotId);
-      const comm = lot ? this.state.masters.commodities.find(c => c.id === lot.commodityId) : null;
-      const unitKg = comm && comm.unitKg ? comm.unitKg : 100;
-
-      const bags = parseInt(document.getElementById('sale-input-bags').value, 10) || 0;
-      const loose = parseFloat(document.getElementById('sale-input-loose').value) || 0;
-      document.getElementById('sale-input-total-kg').value = (bags * unitKg) + loose;
-      this.updateSalePreviewCalculations();
-    }
-
-    handleRateChange() {
-      this.updateSalePreviewCalculations();
-    }
-
-    updateSalePreviewCalculations() {
-      const lotId = document.getElementById('sale-lot-id').value;
-      const lot = this.state.inwardLots.find(l => l.lotId === lotId);
-      const comm = lot ? this.state.masters.commodities.find(c => c.id === lot.commodityId) : null;
-      const unitKg = comm && comm.unitKg ? comm.unitKg : 100;
-
-      const bags = parseInt(document.getElementById('sale-input-bags').value, 10) || 0;
-      const loose = parseFloat(document.getElementById('sale-input-loose').value) || 0;
-      const rate = parseFloat(document.getElementById('sale-rate').value) || 0;
-
-      const totalKg = (bags * unitKg) + loose;
-      const buyerTotalKg = bags * unitKg;
-      const buyerPayable = (buyerTotalKg * rate) / 100;
-
-      document.getElementById('sale-live-calc-text').textContent =
-        `Yield: ${bags} Whole Bags (${buyerTotalKg} kg) + ${loose} kg Loose = ${totalKg} kg Total Net Weighed (${(totalKg / 100).toFixed(2)} Qtl)`;
-
-      document.getElementById('sale-buyer-amount').value =
-        `₹ ${buyerPayable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-      document.getElementById('preview-buyer-bags').textContent = `${bags} Bags`;
-      document.getElementById('preview-farmer-credit').textContent = `${bags} Bags + ${loose} kg`;
-      document.getElementById('preview-shop-loose').textContent = `${loose} kg`;
-    }
-
-    handleSaleSubmit(e) {
-      e.preventDefault();
-      const lotId = document.getElementById('sale-lot-id').value;
-      const lot = this.state.inwardLots.find(l => l.lotId === lotId);
-      if (!lot) return;
-
-      const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId);
-      const unitKg = comm && comm.unitKg ? comm.unitKg : 100;
-
-      const billNumber = document.getElementById('sale-bill-number').value.trim();
-      const buyerId = document.getElementById('sale-buyer').value;
-      const soldBags = parseInt(document.getElementById('sale-input-bags').value, 10);
-      const residualLooseKg = parseFloat(document.getElementById('sale-input-loose').value);
-      const ratePerQtl = parseFloat(document.getElementById('sale-rate').value) || 0;
-
-      if (!billNumber || !buyerId || isNaN(soldBags) || isNaN(residualLooseKg)) {
-        alert('Please complete all sale fields.');
-        return;
-      }
-
-      const totalBuyerPayable = (soldBags * unitKg * ratePerQtl) / 100;
-
-      lot.status = 'Weighed & Sold';
-
-      const saleRecord = {
-        billNumber,
-        dateTime: new Date().toISOString(),
-        buyerId,
-        lotId,
-        farmerId: lot.farmerId,
-        commodityId: lot.commodityId,
-        soldBags,
-        residualLooseKg,
-        ratePerQtl,
-        totalBuyerPayable
-      };
-
-      this.state.sales.unshift(saleRecord);
-      this.saveState();
-      this.closeModal('modal-sale');
-      this.renderAll();
-      this.showInvoiceSlip(saleRecord);
+    showInvoiceSlipByLot(lotId) {
+      const sale = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === lotId);
+      if (sale) this.showInvoiceSlip(sale);
     }
 
     showInvoiceSlip(sale) {
-      const farmer = this.state.masters.farmers.find(f => f.id === sale.farmerId) || { name: 'Unknown' };
-      const buyer = this.state.masters.buyers.find(b => b.id === sale.buyerId) || { name: 'Unknown' };
+      const isShopSale = sale.ownerType === 'shop';
+      const farmer = isShopSale
+        ? { name: 'SHOP OWNER (Loose Conv.)', village: 'APMC Shop Stock' }
+        : (this.state.masters.farmers.find(f => f.id === sale.farmerId) || { name: 'Unknown', village: '' });
+      const buyer = this.state.masters.buyers.find(b => b.id === sale.buyerId) || { name: 'Not Assigned' };
       const comm = this.state.masters.commodities.find(c => c.id === sale.commodityId) || { name: 'Unknown', unitKg: 100 };
-      const unitKg = comm.unitKg || 100;
-      const totalKg = (sale.soldBags * unitKg) + sale.residualLooseKg;
+      const unitKg = sale.bagSizeKg || comm.unitKg || 100;
+      const wholeKg = sale.soldBags * unitKg;
+      const looseKg = sale.residualLooseKg || 0;
+      const totalKg = wholeKg + looseKg;
 
       const html = `
         <div class="text-center pb-3 border-b border-dashed border-slate-300">
           <h2 class="text-base font-extrabold text-brand-800">GTCO AGRO COMMODITY TRADING CO.</h2>
           <p class="text-[11px] text-slate-500">APMC Commission Agent / Arhatiya - Shop No. 14</p>
           <div class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-slate-200 text-slate-800">
-            Sauda Chitthi / APMC Commercial Sale Slip
+            Sauda Chitthi / APMC Sale & Bill Verification
           </div>
         </div>
 
         <div class="grid grid-cols-2 gap-2 text-[11px]">
-          <div><strong class="text-slate-500">Bill Number:</strong> <span class="font-mono font-bold">${sale.billNumber}</span></div>
-          <div class="text-right"><strong class="text-slate-500">Date:</strong> ${this.formatDateTime(sale.dateTime)}</div>
-          <div><strong class="text-slate-500">Buyer:</strong> <span class="font-bold">${this.escape(buyer.name)}</span></div>
-          <div class="text-right"><strong class="text-slate-500">Lot ID:</strong> <span class="lot-badge">${sale.lotId}</span></div>
-          <div><strong class="text-slate-500">Farmer Credited:</strong> <span class="font-bold">${this.escape(farmer.name)}</span> (${farmer.village || ''})</div>
+          <div><strong class="text-slate-500">Shop Bill No.:</strong> <span class="font-mono font-bold text-blue-700">${sale.billNumber ? this.escape(sale.billNumber) : 'BLANK (Not Entered)'}</span></div>
+          <div class="text-right"><strong class="text-slate-500">Sale Date:</strong> ${this.formatDateTime(sale.dateTime)}</div>
+          <div><strong class="text-slate-500">Sold To (Buyer):</strong> <span class="font-bold text-emerald-800">${this.escape(buyer.name)}</span></div>
+          <div class="text-right"><strong class="text-slate-500">Lot ID:</strong> <span class="${isShopSale ? 'shop-lot-badge' : 'lot-badge'}">${this.escape(sale.lotId)}</span></div>
+          <div><strong class="text-slate-500">Seller / Owner:</strong> <span class="font-bold">${this.escape(farmer.name)}</span> ${farmer.village ? `(${this.escape(farmer.village)})` : ''}</div>
           <div class="text-right"><strong class="text-slate-500">Commodity:</strong> ${this.escape(comm.name)} (${comm.localName || comm.code})</div>
         </div>
 
@@ -1056,7 +1588,7 @@
           <thead>
             <tr class="bg-slate-100 border-b border-slate-200 font-bold text-slate-700">
               <th class="p-1.5">Description</th>
-              <th class="p-1.5 text-right">Standard Qty</th>
+              <th class="p-1.5 text-right">Bags (${unitKg} kg)</th>
               <th class="p-1.5 text-right">Weight</th>
               <th class="p-1.5 text-right">Rate/Qtl</th>
               <th class="p-1.5 text-right">Buyer Payable</th>
@@ -1064,33 +1596,33 @@
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr>
-              <td class="p-1.5 font-bold">Standard Whole Bags</td>
+              <td class="p-1.5 font-bold">Sold Whole Bags</td>
               <td class="p-1.5 text-right font-bold">${sale.soldBags} Bags</td>
-              <td class="p-1.5 text-right font-mono">${sale.soldBags * unitKg} kg</td>
-              <td class="p-1.5 text-right">₹ ${sale.ratePerQtl}</td>
+              <td class="p-1.5 text-right font-mono">${wholeKg} kg</td>
+              <td class="p-1.5 text-right">₹ ${sale.ratePerQtl || 0}</td>
               <td class="p-1.5 text-right font-mono font-bold text-brand-700">₹ ${(sale.totalBuyerPayable || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
             </tr>
+            ${looseKg > 0 ? `
             <tr class="bg-amber-50 text-amber-900">
               <td class="p-1.5 font-bold">Residual Loose Stock</td>
-              <td class="p-1.5 text-right">Excluded</td>
-              <td class="p-1.5 text-right font-mono font-bold">${sale.residualLooseKg} kg</td>
+              <td class="p-1.5 text-right">Excluded from Buyer</td>
+              <td class="p-1.5 text-right font-mono font-bold">${looseKg} kg</td>
               <td class="p-1.5 text-right">--</td>
-              <td class="p-1.5 text-right font-bold">Credited to Farmer Loose Ledger</td>
-            </tr>
+              <td class="p-1.5 text-right font-bold">Credited to SHOP OWNER</td>
+            </tr>` : ''}
             <tr class="border-t-2 border-slate-900 font-bold bg-slate-100">
-              <td class="p-1.5">Total Lot Yield</td>
-              <td class="p-1.5 text-right">${sale.soldBags} Bags + ${sale.residualLooseKg} kg</td>
+              <td class="p-1.5">Net Total</td>
+              <td class="p-1.5 text-right">${sale.soldBags} Bags${looseKg > 0 ? ` + ${looseKg} kg` : ''}</td>
               <td class="p-1.5 text-right font-mono">${totalKg} kg (${(totalKg / 100).toFixed(2)} Qtl)</td>
-              <td class="p-1.5 text-right">Net Buyer</td>
+              <td class="p-1.5 text-right">Buyer Net</td>
               <td class="p-1.5 text-right font-mono text-brand-800 text-xs">₹ ${(sale.totalBuyerPayable || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
             </tr>
           </tbody>
         </table>
 
         <div class="p-2 rounded-xl bg-slate-100 text-[10px] text-slate-600 leading-tight">
-          <strong>Settlement Audit:</strong> Buyer billed strictly for standardized units.
-          Residual loose (${sale.residualLooseKg} kg) is deposited into Shop Loose Inventory and credited to
-          <strong>${this.escape(farmer.name)}</strong>'s ledger account.
+          <strong>Shop Audit:</strong> Sold to <strong>${this.escape(buyer.name)}</strong>.
+          ${looseKg > 0 ? `Residual loose (${looseKg} kg) is credited to the <strong>Shop Owner Loose Stock</strong> pool.` : ''}
         </div>
       `;
 
@@ -1105,17 +1637,18 @@
       this.filters.text = (document.getElementById('filter-search-text').value || '').toLowerCase().trim();
       this.filters.farmerId = document.getElementById('filter-farmer').value;
       this.filters.commodityId = document.getElementById('filter-commodity').value;
+      const buyerEl = document.getElementById('filter-buyer');
+      this.filters.buyerId = buyerEl ? buyerEl.value : '';
       this.filters.locationId = document.getElementById('filter-location').value;
       this.filters.status = document.getElementById('filter-status').value;
 
-      const hasActive = Boolean(this.filters.text || this.filters.farmerId || this.filters.commodityId || this.filters.locationId || this.filters.status);
+      const hasActive = Boolean(
+        this.filters.text || this.filters.farmerId || this.filters.commodityId ||
+        this.filters.buyerId || this.filters.locationId || this.filters.status
+      );
       const indicator = document.getElementById('active-filter-indicator');
       if (indicator) {
-        if (hasActive) {
-          indicator.classList.remove('hidden');
-        } else {
-          indicator.classList.add('hidden');
-        }
+        indicator.classList.toggle('hidden', !hasActive);
       }
 
       this.renderAll();
@@ -1125,6 +1658,8 @@
       document.getElementById('filter-search-text').value = '';
       document.getElementById('filter-farmer').value = '';
       document.getElementById('filter-commodity').value = '';
+      const buyerEl = document.getElementById('filter-buyer');
+      if (buyerEl) buyerEl.value = '';
       document.getElementById('filter-location').value = '';
       document.getElementById('filter-status').value = '';
       this.handleFilterChange();
@@ -1132,34 +1667,36 @@
 
     matchesFilter(item, type) {
       const f = this.filters;
-      const farmerId = item.farmerId;
-      const commodityId = item.commodityId;
+      const farmerId = item.farmerId || '';
+      const commodityId = item.commodityId || '';
+      const buyerId = item.buyerId || '';
 
       if (f.farmerId && farmerId !== f.farmerId) return false;
       if (f.commodityId && commodityId !== f.commodityId) return false;
+      if (f.buyerId && buyerId !== f.buyerId) return false;
 
       if (type === 'lot') {
         if (f.locationId && item.locationId !== f.locationId) return false;
+        if (f.status && item.status !== f.status) return false;
+      } else if (type === 'shopLot') {
         if (f.status && item.status !== f.status) return false;
       }
 
       if (f.text) {
         const farmer = this.state.masters.farmers.find(it => it.id === farmerId);
         const comm = this.state.masters.commodities.find(it => it.id === commodityId);
-        const farmerName = farmer ? `${farmer.name} ${farmer.village || ''}`.toLowerCase() : '';
+        const buyer = this.state.masters.buyers.find(it => it.id === buyerId);
+        const farmerName = farmer ? `${farmer.name} ${farmer.village || ''}`.toLowerCase() : (type === 'shopLot' || item.ownerType === 'shop' ? 'shop owner' : '');
         const commName = comm ? `${comm.name} ${comm.localName || ''} ${comm.code}`.toLowerCase() : '';
-        const lotId = (item.lotId || '').toLowerCase();
+        const buyerName = buyer ? buyer.name.toLowerCase() : '';
+        const lotId = (item.lotId || item.shopLotId || '').toLowerCase();
+        const billNo = (item.billNumber || '').toLowerCase();
 
         let extraMatch = false;
         if (type === 'lot') {
           const loc = this.state.masters.locations.find(it => it.id === item.locationId);
           const locName = loc ? loc.name.toLowerCase() : '';
           extraMatch = locName.includes(f.text);
-        } else if (type === 'sale') {
-          const buyer = this.state.masters.buyers.find(it => it.id === item.buyerId);
-          const buyerName = buyer ? buyer.name.toLowerCase() : '';
-          const billNo = (item.billNumber || '').toLowerCase();
-          extraMatch = buyerName.includes(f.text) || billNo.includes(f.text);
         } else if (type === 'outward') {
           const gatePass = (item.gatePassNo || '').toLowerCase();
           const vehicle = (item.vehicleNo || '').toLowerCase();
@@ -1167,7 +1704,8 @@
           extraMatch = gatePass.includes(f.text) || vehicle.includes(f.text) || receiver.includes(f.text);
         }
 
-        const matches = farmerName.includes(f.text) || commName.includes(f.text) || lotId.includes(f.text) || extraMatch;
+        const matches = farmerName.includes(f.text) || commName.includes(f.text) || buyerName.includes(f.text) ||
+                        lotId.includes(f.text) || billNo.includes(f.text) || extraMatch;
         if (!matches) return false;
       }
 
@@ -1180,9 +1718,9 @@
     renderAll() {
       this.renderKPIs();
       this.renderInwardTable();
+      this.renderShopStockView();
       this.renderOutwardTable();
       this.renderSalesTable();
-      this.renderLooseStockLedger();
       this.renderMasterFarmers();
       this.renderMasterCommodities();
       this.renderMasterLocations();
@@ -1192,12 +1730,32 @@
 
     renderKPIs() {
       const filteredLots = this.state.inwardLots.filter(l => this.matchesFilter(l, 'lot'));
+      const filteredShopLots = (this.state.shopStockLots || []).filter(sl => this.matchesFilter(sl, 'shopLot'));
       const filteredOutwards = (this.state.outwardDispatches || []).filter(o => this.matchesFilter(o, 'outward'));
       const filteredSales = this.state.sales.filter(s => this.matchesFilter(s, 'sale'));
 
       let totalInwardBags = 0;
+      let unweighedRawBags = 0;
+      let farmerWeighedUnsoldBags = 0;
+      let farmerWeighedUnsoldLots = 0;
+
       filteredLots.forEach(l => {
         totalInwardBags += l.unweighedBags;
+        if (l.status === 'Stored (Unweighed)') {
+          unweighedRawBags += l.unweighedBags;
+        } else if (l.status === 'Weighed (Not Sold)') {
+          farmerWeighedUnsoldBags += (l.weighedBags || 0);
+          farmerWeighedUnsoldLots++;
+        }
+      });
+
+      let shopConvertedUnsoldBags = 0;
+      let shopConvertedUnsoldLots = 0;
+      filteredShopLots.forEach(sl => {
+        if (sl.status === 'Weighed (Not Sold)') {
+          shopConvertedUnsoldBags += (sl.bags || 0);
+          shopConvertedUnsoldLots++;
+        }
       });
 
       let totalOutwardBags = 0;
@@ -1205,30 +1763,39 @@
         totalOutwardBags += (parseFloat(o.bags) || 0);
       });
 
-      const godownBalance = Math.max(0, totalInwardBags - totalOutwardBags);
-
-      let residualLoose = 0;
-      const farmersWithLoose = new Set();
+      let totalSoldBags = 0;
       filteredSales.forEach(s => {
-        residualLoose += s.residualLooseKg;
-        if (s.residualLooseKg > 0) farmersWithLoose.add(s.farmerId);
+        totalSoldBags += (s.soldBags || 0);
       });
 
-      document.getElementById('kpi-inward-bags').textContent = totalInwardBags;
-      document.getElementById('kpi-inward-lots-sub').textContent = `${filteredLots.length} lot(s) received`;
+      const pool = this.getLoosePoolByCommodity();
+      let totalLooseAvailableKg = 0;
+      let totalConvertible50Kg = 0;
+      Object.values(pool).forEach(entry => {
+        if (this.filters.commodityId && entry.commodityId !== this.filters.commodityId) return;
+        totalLooseAvailableKg += entry.availableKg;
+        totalConvertible50Kg += entry.convertible50KgBags;
+      });
+      const remAfterConv = Math.round((totalLooseAvailableKg % 50) * 100) / 100;
 
-      document.getElementById('kpi-outward-bags').textContent = totalOutwardBags;
-      document.getElementById('kpi-outward-trips-sub').textContent = `${filteredOutwards.length} dispatch trip(s)`;
+      document.getElementById('kpi-unweighed-bags').textContent = unweighedRawBags;
+      document.getElementById('kpi-inward-total-sub').textContent = `${totalInwardBags} inward • ${totalOutwardBags} outward`;
 
-      document.getElementById('kpi-balance-bags').textContent = godownBalance;
+      document.getElementById('kpi-weighed-unsold-bags').textContent = farmerWeighedUnsoldBags + shopConvertedUnsoldBags;
+      document.getElementById('kpi-weighed-unsold-sub').textContent = `${farmerWeighedUnsoldBags} farmer + ${shopConvertedUnsoldBags} shop (50kg)`;
 
-      document.getElementById('kpi-loose-kg').textContent = residualLoose.toFixed(0);
-      document.getElementById('kpi-loose-farmers-sub').textContent = `${farmersWithLoose.size} farmer ledger(s) (2 Qtl + 29 kg)`;
+      document.getElementById('kpi-sold-bags').textContent = totalSoldBags;
+      document.getElementById('kpi-sold-bills-sub').textContent = `${filteredSales.length} commercial sale(s)`;
+
+      document.getElementById('kpi-loose-kg').textContent = totalLooseAvailableKg;
+      document.getElementById('kpi-loose-conv-sub').textContent = `${totalConvertible50Kg} × 50kg convertible (+${remAfterConv}kg)`;
 
       document.getElementById('badge-inward-count').textContent = this.state.inwardLots.length;
+      document.getElementById('badge-shopstock-count').textContent =
+        this.state.inwardLots.filter(l => l.status === 'Weighed (Not Sold)').length +
+        (this.state.shopStockLots || []).filter(sl => sl.status === 'Weighed (Not Sold)').length;
       document.getElementById('badge-outward-count').textContent = (this.state.outwardDispatches || []).length;
       document.getElementById('badge-sales-count').textContent = this.state.sales.length;
-      document.getElementById('badge-loose-count').textContent = farmersWithLoose.size;
 
       document.getElementById('badge-master-farmers').textContent = this.state.masters.farmers.length;
       document.getElementById('badge-master-commodities').textContent = this.state.masters.commodities.length;
@@ -1241,53 +1808,295 @@
       const filtered = this.state.inwardLots.filter(l => this.matchesFilter(l, 'lot'));
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-slate-400">No matching inward lots found.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="10" class="text-center py-10 text-slate-400">No matching lots found.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtered.map(lot => {
         const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown', village: '' };
-        const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown', localName: '' };
+        const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown', localName: '', unitKg: 100 };
         const loc = this.state.masters.locations.find(l => l.id === lot.locationId) || { name: 'Unknown' };
-        const isUnweighed = lot.status === 'Stored (Unweighed)';
+        const buyer = lot.buyerId ? (this.state.masters.buyers.find(b => b.id === lot.buyerId) || { name: 'Unknown Buyer' }) : null;
 
         const outwardBags = this.getLotOutwardBags(lot.lotId);
-        const inStockBags = Math.max(0, lot.unweighedBags - outwardBags);
+        const inStockBags = this.getLotAvailableBags(lot.lotId);
+        const unitKg = lot.weighUnitKg || comm.unitKg || 100;
+
+        // Column 6: Weighed (Not Sold)
+        let weighedNotSoldHtml = `<span class="text-slate-300 text-xs">--</span>`;
+        if (lot.status === 'Weighed (Not Sold)') {
+          weighedNotSoldHtml = `
+            <div class="inline-flex flex-col items-center">
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
+                ${lot.weighedBags} Bags (${lot.weighedBags * unitKg} kg)
+              </span>
+              <span class="text-[10px] text-indigo-600 font-semibold mt-0.5">In Shop Stock</span>
+            </div>
+          `;
+        }
+
+        // Column 7: Sold Status & Buyer
+        let soldBuyerHtml = '';
+        if (lot.status === 'Sold') {
+          soldBuyerHtml = `
+            <div class="flex flex-col">
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+                Sold to: ${buyer ? this.escape(buyer.name) : 'Buyer'}
+              </span>
+              <span class="text-[10px] text-slate-500 font-mono">${lot.weighedBags} Bags (${unitKg}kg)${lot.residualLooseKg > 0 ? ` • +${lot.residualLooseKg}kg loose→Shop` : ''}</span>
+            </div>
+          `;
+        } else if (lot.status === 'Weighed (Not Sold)') {
+          soldBuyerHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Weighed — Not Sold</span>`;
+        } else {
+          soldBuyerHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">Stored (Unweighed)</span>`;
+        }
+
+        // Column 8: Shop Bill No.
+        const billHtml = lot.status === 'Sold'
+          ? this.renderBillCell(lot.billNumber || '', 'farmer', lot.lotId, 'inw')
+          : `<span class="text-slate-300 text-xs">--</span>`;
+
+        // Column 10: Actions
+        let actionHtml = '';
+        if (lot.status === 'Stored (Unweighed)') {
+          actionHtml += `
+            <button onclick="app.openWeighModal('${lot.lotId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition">
+              <i data-lucide="scale" class="w-3 h-3"></i> Weigh
+            </button>
+          `;
+        } else if (lot.status === 'Weighed (Not Sold)') {
+          actionHtml += `
+            <button onclick="app.openSellModal('farmer', '${lot.lotId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+              <i data-lucide="indian-rupee" class="w-3 h-3"></i> Sell
+            </button>
+          `;
+        } else {
+          actionHtml += `
+            <button onclick="app.openSellModal('farmer', '${lot.lotId}')" title="Change Buyer / Bill #" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
+              <i data-lucide="edit-3" class="w-3 h-3"></i>
+            </button>
+            <button onclick="app.showInvoiceSlipByLot('${lot.lotId}')" title="Print / View Sale Slip" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-xs transition">
+              <i data-lucide="receipt" class="w-3 h-3"></i>
+            </button>
+          `;
+        }
+
+        if (inStockBags > 0) {
+          actionHtml += `
+            <button onclick="app.openNewOutwardModal('${lot.lotId}')" title="Dispatch Outward" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition">
+              <i data-lucide="truck" class="w-3 h-3"></i>
+            </button>
+          `;
+        }
 
         return `
           <tr class="hover:bg-slate-50/80 transition">
-            <td class="py-3 px-4"><span class="lot-badge">${lot.lotId}</span></td>
-            <td class="py-3 px-4 text-slate-600">${this.formatDate(lot.arrivalDateTime)}</td>
-            <td class="py-3 px-4 font-bold text-slate-900">${this.escape(farmer.name)} <span class="text-slate-400 text-xs font-normal">(${farmer.village})</span></td>
-            <td class="py-3 px-4 font-semibold text-slate-800">${this.escape(comm.name)} <span class="text-slate-400 text-xs">(${comm.localName || ''})</span></td>
-            <td class="py-3 px-4 text-center font-bold font-mono text-slate-800">${lot.unweighedBags}</td>
-            <td class="py-3 px-4 text-center font-bold font-mono text-amber-700">${outwardBags > 0 ? outwardBags : 0}</td>
-            <td class="py-3 px-4 text-center font-extrabold font-mono text-blue-700">${inStockBags}</td>
-            <td class="py-3 px-4 text-slate-600">${this.escape(loc.name)}</td>
-            <td class="py-3 px-4 text-center">
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold ${isUnweighed ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-emerald-100 text-emerald-800 border border-emerald-200'}">
-                ${lot.status}
-              </span>
+            <td class="py-3 px-3"><span class="lot-badge">${lot.lotId}</span></td>
+            <td class="py-3 px-3 text-slate-600 text-xs whitespace-nowrap">${this.formatDate(lot.arrivalDateTime)}</td>
+            <td class="py-3 px-3 font-bold text-slate-900">
+              ${this.escape(farmer.name)}
+              ${farmer.village ? `<span class="block text-[10px] text-slate-400 font-normal">${this.escape(farmer.village)}</span>` : ''}
             </td>
-            <td class="py-3 px-4 text-right space-x-1">
-              ${inStockBags > 0 ? `
-                <button onclick="app.openNewOutwardModal('${lot.lotId}')" title="Dispatch Outward" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs transition">
-                  <i data-lucide="truck" class="w-3 h-3"></i> Outward
-                </button>
-              ` : ''}
-              ${isUnweighed ? `
-                <button onclick="app.openWeighModal('${lot.lotId}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
-                  <i data-lucide="scale" class="w-3 h-3"></i> Weigh & Sell
-                </button>
-              ` : `
-                <span class="text-emerald-700 font-bold text-xs inline-flex items-center gap-1">
-                  <i data-lucide="check" class="w-3.5 h-3.5"></i> Settled
-                </span>
-              `}
+            <td class="py-3 px-3 font-semibold text-slate-800">${this.escape(comm.name)} <span class="text-slate-400 text-xs">(${comm.localName || ''})</span></td>
+            <td class="py-3 px-3 text-center font-bold font-mono text-slate-800">${lot.unweighedBags}</td>
+            <td class="py-3 px-3 text-center bg-indigo-50/20">${weighedNotSoldHtml}</td>
+            <td class="py-3 px-3 bg-emerald-50/20">${soldBuyerHtml}</td>
+            <td class="py-3 px-3">${billHtml}</td>
+            <td class="py-3 px-3 text-center text-xs">
+              <span class="font-semibold text-slate-700 block">${this.escape(loc.name)}</span>
+              <span class="font-mono text-[10px] text-slate-500">Out: ${outwardBags} | Bal: ${inStockBags}</span>
             </td>
+            <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">${actionHtml}</td>
           </tr>
         `;
       }).join('');
+    }
+
+    renderShopStockView() {
+      // Section A: Farmer Weighed Stock (Not Sold)
+      const weighedLots = this.state.inwardLots.filter(l => l.status === 'Weighed (Not Sold)' && this.matchesFilter(l, 'lot'));
+      const farmerWeighedBody = document.getElementById('shop-farmer-weighed-body');
+      const farmerBadge = document.getElementById('shop-farmer-weighed-badge');
+      if (farmerBadge) farmerBadge.textContent = `${weighedLots.length} Lot(s) Pending Sale`;
+
+      if (weighedLots.length === 0) {
+        farmerWeighedBody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400 text-xs">No farmer weighed stock waiting for sale right now. Weigh an inward lot and choose "Save as Weighed (Not Sold)" to keep it in Shop Stock.</td></tr>`;
+      } else {
+        farmerWeighedBody.innerHTML = weighedLots.map(lot => {
+          const farmer = this.state.masters.farmers.find(f => f.id === lot.farmerId) || { name: 'Unknown', village: '' };
+          const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown' };
+          const loc = this.state.masters.locations.find(l => l.id === lot.locationId) || { name: 'Unknown' };
+          const unitKg = lot.weighUnitKg || 50;
+          return `
+            <tr class="hover:bg-indigo-50/30 transition">
+              <td class="py-3 px-4"><span class="lot-badge">${lot.lotId}</span></td>
+              <td class="py-3 px-4 text-xs text-slate-600">${this.formatDateTime(lot.weighedDateTime)}</td>
+              <td class="py-3 px-4 font-bold text-slate-900">${this.escape(farmer.name)} <span class="text-xs font-normal text-slate-400">(${farmer.village})</span></td>
+              <td class="py-3 px-4 font-semibold">${this.escape(comm.name)}</td>
+              <td class="py-3 px-4 text-center">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
+                  ${lot.weighedBags} Bags (${lot.weighedBags * unitKg} kg)
+                </span>
+              </td>
+              <td class="py-3 px-4 text-slate-600">${this.escape(loc.name)}</td>
+              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Weighed — Not Sold</span></td>
+              <td class="py-3 px-4 text-right">
+                <button onclick="app.openSellModal('farmer', '${lot.lotId}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                  <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> Sell to Buyer
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Section B: Shop Owner Loose Stock Pool & 50 kg Bag Conversion
+      const pool = this.getLoosePoolByCommodity();
+      const convCardsContainer = document.getElementById('shop-loose-conversion-cards');
+      const entries = Object.values(pool).filter(e => !this.filters.commodityId || e.commodityId === this.filters.commodityId);
+
+      if (entries.length === 0) {
+        convCardsContainer.innerHTML = `<div class="col-span-full text-center py-6 text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">No loose stock collected yet.</div>`;
+      } else {
+        convCardsContainer.innerHTML = entries.map(entry => {
+          const comm = this.state.masters.commodities.find(c => c.id === entry.commodityId) || { name: 'Unknown', localName: '' };
+          const canConvert = entry.convertible50KgBags > 0;
+          return `
+            <div class="p-4 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white space-y-3">
+              <div class="flex items-start justify-between">
+                <div>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Shop Owner Pool</span>
+                  <h3 class="text-base font-extrabold text-slate-900 mt-1">${this.escape(comm.name)} <span class="text-xs font-semibold text-slate-500">(${comm.localName || comm.code})</span></h3>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs text-slate-500">Unconverted Loose</div>
+                  <div class="text-xl font-extrabold font-mono text-rose-700">${entry.availableKg} kg</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 text-center text-xs bg-white p-2.5 rounded-xl border border-amber-100">
+                <div>
+                  <span class="block text-[10px] text-slate-400 font-bold uppercase">Collected</span>
+                  <span class="font-mono font-bold text-slate-800">${entry.totalCollectedKg} kg</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-slate-400 font-bold uppercase">Converted</span>
+                  <span class="font-mono font-bold text-emerald-700">${entry.totalConvertedKg} kg</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-slate-400 font-bold uppercase">50 kg Preview</span>
+                  <span class="font-mono font-bold text-indigo-800">${entry.convertible50KgBags} Bags + ${entry.remainingAfterConvKg} kg</span>
+                </div>
+              </div>
+
+              ${canConvert ? `
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-[11px] font-bold text-slate-600">50 kg Bags:</label>
+                    <input type="number" id="conv-bags-input-${entry.commodityId}" min="1" max="${entry.convertible50KgBags}" value="${entry.convertible50KgBags}"
+                      class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold text-center bg-white">
+                    <button type="button" onclick="app.convertLooseTo50KgBags('${entry.commodityId}', false)"
+                      class="px-2.5 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-50 text-amber-900 text-xs font-bold transition">
+                      Convert Custom
+                    </button>
+                  </div>
+                  <button type="button" onclick="app.convertLooseTo50KgBags('${entry.commodityId}', true)"
+                    class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
+                    <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
+                    <span>Convert All (${entry.convertible50KgBags} × 50 kg Bags)</span>
+                  </button>
+                </div>
+              ` : `
+                <div class="text-xs text-slate-500 font-semibold text-center py-1">
+                  ${entry.availableKg > 0 ? `Need ${(50 - entry.availableKg).toFixed(1)} kg more to pack next 50 kg bag.` : 'All loose stock converted to 50 kg bags!'}
+                </div>
+              `}
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Detailed Source Loose Stock Audit List
+      const looseLots = this.state.inwardLots.filter(l => (l.residualLooseKg || 0) > 0 && this.matchesFilter(l, 'lot'));
+      const sourceBody = document.getElementById('shop-loose-source-body');
+      let sourceSum = 0;
+      looseLots.forEach(l => { sourceSum += (l.residualLooseKg || 0); });
+      document.getElementById('shop-loose-source-total-pill').textContent = `${sourceSum} kg Collected (Shop Owner)`;
+
+      if (looseLots.length === 0) {
+        sourceBody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">No loose stock entries found.</td></tr>`;
+      } else {
+        sourceBody.innerHTML = looseLots.map(l => {
+          const farmer = this.state.masters.farmers.find(f => f.id === l.farmerId) || { name: 'Unknown' };
+          const comm = this.state.masters.commodities.find(c => c.id === l.commodityId) || { name: 'Unknown' };
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-3"><span class="lot-badge">${l.lotId}</span></td>
+              <td class="py-2 px-3 text-slate-500">${this.formatDate(l.weighedDateTime || l.arrivalDateTime)}</td>
+              <td class="py-2 px-3 text-slate-700 font-semibold">${this.escape(farmer.name)}</td>
+              <td class="py-2 px-3">${this.escape(comm.name)}</td>
+              <td class="py-2 px-3 text-right"><span class="loose-badge">+ ${l.residualLooseKg} kg</span></td>
+              <td class="py-2 px-3 text-right font-bold text-amber-800">SHOP OWNER</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Section C: Shop Owner Converted 50 kg Bags Stock
+      const shopLots = (this.state.shopStockLots || []).filter(sl => this.matchesFilter(sl, 'shopLot'));
+      const shopBody = document.getElementById('shop-converted-bags-body');
+      const shopBadge = document.getElementById('shop-converted-badge');
+      if (shopBadge) shopBadge.textContent = `${shopLots.length} Converted Batch(es)`;
+
+      if (shopLots.length === 0) {
+        shopBody.innerHTML = `<tr><td colspan="8" class="text-center py-8 text-slate-400 text-xs">No converted 50 kg Shop Stock bags yet. Use "Convert All to 50 kg Bags" above to convert your loose stock!</td></tr>`;
+      } else {
+        shopBody.innerHTML = shopLots.map(sl => {
+          const comm = this.state.masters.commodities.find(c => c.id === sl.commodityId) || { name: 'Unknown' };
+          const buyer = sl.buyerId ? (this.state.masters.buyers.find(b => b.id === sl.buyerId) || { name: 'Buyer' }) : null;
+
+          const weighedUnsoldCol = sl.status === 'Weighed (Not Sold)'
+            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">${sl.bags} Bags (50 kg = ${sl.totalKg} kg)</span>`
+            : `<span class="text-slate-300 text-xs">--</span>`;
+
+          const soldBuyerCol = sl.status === 'Sold'
+            ? `<div class="flex flex-col">
+                <span class="inline-flex items-center gap-1 text-xs font-bold text-emerald-800">
+                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
+                  Sold to: ${buyer ? this.escape(buyer.name) : 'Buyer'}
+                </span>
+                <span class="text-[10px] text-slate-500 font-mono">${sl.bags} × 50 kg (${sl.totalKg} kg)</span>
+              </div>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Weighed — Not Sold</span>`;
+
+          const billCol = sl.status === 'Sold'
+            ? this.renderBillCell(sl.billNumber || '', 'shop', sl.id, 'shl')
+            : `<span class="text-slate-300 text-xs">--</span>`;
+
+          const actionsCol = sl.status === 'Weighed (Not Sold)'
+            ? `<button onclick="app.openSellModal('shop', '${sl.id}')" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> Sell
+              </button>`
+            : `<button onclick="app.openSellModal('shop', '${sl.id}')" title="Edit Buyer / Bill #" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
+                <i data-lucide="edit-3" class="w-3 h-3"></i>
+              </button>`;
+
+          return `
+            <tr class="hover:bg-slate-50 transition">
+              <td class="py-3 px-4"><span class="shop-lot-badge">${sl.shopLotId}</span></td>
+              <td class="py-3 px-4 text-xs text-slate-600">${this.formatDateTime(sl.dateTime)}</td>
+              <td class="py-3 px-4 font-bold text-amber-900">SHOP OWNER <span class="block text-[10px] text-slate-400 font-normal">Converted Loose</span></td>
+              <td class="py-3 px-4 font-semibold">${this.escape(comm.name)}</td>
+              <td class="py-3 px-4 text-center bg-indigo-50/20">${weighedUnsoldCol}</td>
+              <td class="py-3 px-4 bg-emerald-50/20">${soldBuyerCol}</td>
+              <td class="py-3 px-4">${billCol}</td>
+              <td class="py-3 px-4 text-right space-x-1">${actionsCol}</td>
+            </tr>
+          `;
+        }).join('');
+      }
     }
 
     renderOutwardTable() {
@@ -1333,124 +2142,51 @@
       }).join('');
     }
 
-    showOutwardSlipById(id) {
-      const outward = (this.state.outwardDispatches || []).find(o => o.id === id);
-      if (outward) this.showOutwardSlip(outward);
-    }
-
     renderSalesTable() {
       const tbody = document.getElementById('sales-table-body');
       const filtered = this.state.sales.filter(s => this.matchesFilter(s, 'sale'));
 
       if (filtered.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-10 text-slate-400">No commercial sales bills recorded.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" class="text-center py-10 text-slate-400">No matching sales bills found.</td></tr>`;
         return;
       }
 
       tbody.innerHTML = filtered.map(s => {
-        const farmer = this.state.masters.farmers.find(f => f.id === s.farmerId) || { name: 'Unknown', village: '' };
+        const isShop = s.ownerType === 'shop';
+        const farmer = isShop
+          ? { name: 'SHOP OWNER (50kg Conv.)', village: '' }
+          : (this.state.masters.farmers.find(f => f.id === s.farmerId) || { name: 'Unknown', village: '' });
         const buyer = this.state.masters.buyers.find(b => b.id === s.buyerId) || { name: 'Unknown' };
         const comm = this.state.masters.commodities.find(c => c.id === s.commodityId) || { name: 'Unknown', unitKg: 100 };
-        const unitKg = comm.unitKg || 100;
-        const totalNetWeight = (s.soldBags * unitKg) + s.residualLooseKg;
+        const unitKg = s.bagSizeKg || comm.unitKg || 100;
+        const wholeKg = s.soldBags * unitKg;
+
+        const targetType = isShop ? 'shop' : 'farmer';
+        const targetId = isShop ? s.shopLotRefId : s.lotId;
 
         return `
           <tr class="hover:bg-slate-50/80 transition">
-            <td class="py-3 px-4 font-mono font-bold text-blue-700">${s.billNumber}</td>
-            <td class="py-3 px-4 text-slate-600 text-xs">${this.formatDate(s.dateTime)}</td>
-            <td class="py-3 px-4 font-bold text-slate-900">${this.escape(buyer.name)}</td>
-            <td class="py-3 px-4"><span class="lot-badge">${s.lotId}</span></td>
+            <td class="py-3 px-4">${this.renderBillCell(s.billNumber || '', 'sale', s.id, 'sal')}</td>
+            <td class="py-3 px-4 text-slate-600 text-xs whitespace-nowrap">${this.formatDate(s.dateTime)}</td>
+            <td class="py-3 px-4 font-bold text-emerald-800">${this.escape(buyer.name)}</td>
+            <td class="py-3 px-4"><span class="${isShop ? 'shop-lot-badge' : 'lot-badge'}">${this.escape(s.lotId)}</span></td>
+            <td class="py-3 px-4 font-bold ${isShop ? 'text-amber-900' : 'text-slate-900'}">
+              ${this.escape(farmer.name)} ${farmer.village ? `<span class="text-slate-400 text-xs font-normal">(${this.escape(farmer.village)})</span>` : ''}
+            </td>
             <td class="py-3 px-4 font-semibold text-slate-800">${this.escape(comm.name)}</td>
-            <td class="py-3 px-4 font-bold font-mono text-emerald-800">${s.soldBags} Bags (${s.soldBags} Qtl)</td>
-            <td class="py-3 px-4"><span class="loose-badge">${s.residualLooseKg > 0 ? `+ ${s.residualLooseKg} kg loose` : '0 kg'}</span></td>
-            <td class="py-3 px-4 font-bold text-slate-900">${this.escape(farmer.name)} <span class="text-slate-400 text-xs font-normal">(${farmer.village})</span></td>
-            <td class="py-3 px-4 text-right">
-              <button onclick='app.showInvoiceSlipByBill("${s.billNumber}")' class="px-2.5 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition inline-flex items-center gap-1">
+            <td class="py-3 px-4 font-bold font-mono text-emerald-800">${s.soldBags} Bags (${unitKg}kg)</td>
+            <td class="py-3 px-4 font-mono text-xs text-slate-700">${wholeKg} kg (${(wholeKg / 100).toFixed(2)} Qtl)</td>
+            <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+              <button onclick="app.openSellModal('${targetType}', '${targetId}')" title="Edit Buyer / Bill #" class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition inline-flex items-center">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick='app.showInvoiceSlipBySaleId("${s.id}")' class="px-2.5 py-1 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 font-bold text-xs transition inline-flex items-center gap-1">
                 <i data-lucide="receipt" class="w-3.5 h-3.5"></i> Slip
               </button>
             </td>
           </tr>
         `;
       }).join('');
-    }
-
-    showInvoiceSlipByBill(billNumber) {
-      const sale = this.state.sales.find(s => s.billNumber === billNumber);
-      if (sale) this.showInvoiceSlip(sale);
-    }
-
-    renderLooseStockLedger() {
-      const filteredSales = this.state.sales.filter(s => this.matchesFilter(s, 'sale'));
-      const summaryBody = document.getElementById('loose-summary-body');
-      const auditBody = document.getElementById('loose-audit-body');
-
-      const looseMap = {};
-      let totalLooseAccumulated = 0;
-
-      filteredSales.forEach(s => {
-        if (s.residualLooseKg > 0) {
-          totalLooseAccumulated += s.residualLooseKg;
-          const key = `${s.farmerId}___${s.commodityId}`;
-          if (!looseMap[key]) {
-            looseMap[key] = {
-              farmerId: s.farmerId,
-              commodityId: s.commodityId,
-              totalKg: 0
-            };
-          }
-          looseMap[key].totalKg += s.residualLooseKg;
-        }
-      });
-
-      const entries = Object.values(looseMap);
-      if (entries.length === 0) {
-        summaryBody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">No loose balances recorded.</td></tr>`;
-      } else {
-        const convertibleQtlBags = Math.floor(totalLooseAccumulated / 100);
-        const remLooseKg = totalLooseAccumulated % 100;
-
-        summaryBody.innerHTML = `
-          <tr class="bg-amber-100/60 font-bold text-amber-950 border-b-2 border-amber-300">
-            <td colspan="2" class="py-2 px-4 uppercase text-[11px] tracking-wider">Total Loose Stock (Mandate Summary)</td>
-            <td class="py-2 px-4 text-right font-mono text-amber-900">${totalLooseAccumulated} kg</td>
-            <td class="py-2 px-4 text-right font-mono text-emerald-800">${convertibleQtlBags} Bags (Qtl)</td>
-            <td class="py-2 px-4 text-right font-mono text-rose-800">${remLooseKg} kg Remaining</td>
-          </tr>
-        ` + entries.map(item => {
-          const farmer = this.state.masters.farmers.find(f => f.id === item.farmerId) || { name: 'Unknown', village: '' };
-          const comm = this.state.masters.commodities.find(c => c.id === item.commodityId) || { name: 'Unknown' };
-          const eqBags = Math.floor(item.totalKg / 100);
-          const remainder = Math.round((item.totalKg % 100) * 100) / 100;
-
-          return `
-            <tr class="hover:bg-slate-50">
-              <td class="py-2.5 px-4 font-bold text-slate-900">${this.escape(farmer.name)} <span class="text-slate-400 text-xs font-normal">(${farmer.village})</span></td>
-              <td class="py-2.5 px-4">${this.escape(comm.name)}</td>
-              <td class="py-2.5 px-4 text-right"><span class="loose-badge">${item.totalKg} kg</span></td>
-              <td class="py-2.5 px-4 text-right font-mono font-bold text-emerald-700">${eqBags > 0 ? `${eqBags} Bag (100kg)` : '0 Bags'}</td>
-              <td class="py-2.5 px-4 text-right text-slate-600 font-mono font-bold">${remainder} kg</td>
-            </tr>
-          `;
-        }).join('');
-      }
-
-      const looseSales = filteredSales.filter(s => s.residualLooseKg > 0);
-      if (looseSales.length === 0) {
-        auditBody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">No loose audit logs.</td></tr>`;
-      } else {
-        auditBody.innerHTML = looseSales.map(s => {
-          const farmer = this.state.masters.farmers.find(f => f.id === s.farmerId) || { name: 'Unknown' };
-          return `
-            <tr class="hover:bg-slate-50 text-xs">
-              <td class="py-2.5 px-4 font-mono font-bold text-blue-700">${s.billNumber}</td>
-              <td class="py-2.5 px-4 font-bold text-slate-900">${this.escape(farmer.name)}</td>
-              <td class="py-2.5 px-4"><span class="lot-badge">${s.lotId}</span></td>
-              <td class="py-2.5 px-4 text-right font-bold text-rose-700">+ ${s.residualLooseKg} kg</td>
-              <td class="py-2.5 px-4 text-slate-600">Deposited to Shop Bin</td>
-            </tr>
-          `;
-        }).join('');
-      }
     }
 
     renderMasterFarmers() {
@@ -1475,7 +2211,6 @@
       }
 
       tbody.innerHTML = this.state.masters.farmers.map(f => {
-        // Find matching farmer advances in GTCO-LEDGER
         const fNameClean = (f.name || '').trim().toLowerCase();
         const matches = ledgerAdvances.filter(a => (a.farmerName || '').trim().toLowerCase() === fNameClean || (a.farmerId || '') === f.id);
         const unpaidBal = matches.reduce((sum, a) => sum + (Number(a.unpaidBalance) || 0), 0);
@@ -1569,13 +2304,13 @@
 
       const wb = XLSX.utils.book_new();
 
-      // Sheet 1: Inward Lots
+      // Sheet 1: Inward & Stock Lifecycle
       const inwardRows = this.state.inwardLots.map(l => {
         const farmer = this.state.masters.farmers.find(f => f.id === l.farmerId) || { name: 'Unknown', village: '' };
         const comm = this.state.masters.commodities.find(c => c.id === l.commodityId) || { name: 'Unknown' };
         const loc = this.state.masters.locations.find(item => item.id === l.locationId) || { name: 'Unknown' };
+        const buyer = l.buyerId ? (this.state.masters.buyers.find(b => b.id === l.buyerId) || { name: '' }) : { name: '' };
         const outwardBags = this.getLotOutwardBags(l.lotId);
-        const inStock = Math.max(0, l.unweighedBags - outwardBags);
         return {
           'Lot ID': l.lotId,
           'Arrival Date': l.arrivalDateTime,
@@ -1583,64 +2318,95 @@
           'Village': farmer.village,
           'Commodity': comm.name,
           'Inward Raw Bags': l.unweighedBags,
-          'Dispatched Out Bags': outwardBags,
-          'In Godown Stock': inStock,
-          'Location': loc.name,
-          'Status': l.status
+          'Status': l.status,
+          'Weighed (Not Sold) Bags': l.status === 'Weighed (Not Sold)' ? l.weighedBags : 0,
+          'Sold Bags': l.status === 'Sold' ? l.weighedBags : 0,
+          'Bag Unit (kg)': l.weighUnitKg || comm.unitKg || 100,
+          'Residual Loose (kg -> Shop Owner)': l.residualLooseKg || 0,
+          'Sold To (Buyer)': buyer.name,
+          'Shop Bill No.': l.billNumber || '',
+          'Outward Dispatched': outwardBags,
+          'In Store': this.getLotAvailableBags(l.lotId),
+          'Location': loc.name
         };
       });
-      const wsInward = XLSX.utils.json_to_sheet(inwardRows);
-      XLSX.utils.book_append_sheet(wb, wsInward, 'Inward_Produce');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(inwardRows.length ? inwardRows : [{ Info: 'Empty' }]), 'Inward_Stock_Ledger');
 
-      // Sheet 2: Outward Dispatches
-      const outwardRows = (this.state.outwardDispatches || []).map(o => {
-        const farmer = this.state.masters.farmers.find(f => f.id === o.farmerId) || { name: 'Unknown', village: '' };
-        const comm = this.state.masters.commodities.find(c => c.id === o.commodityId) || { name: 'Unknown' };
+      // Sheet 2: Shop Stock (Converted 50 kg Loose Bags + Farmer Weighed Unsold)
+      const shopRows = (this.state.shopStockLots || []).map(sl => {
+        const comm = this.state.masters.commodities.find(c => c.id === sl.commodityId) || { name: 'Unknown' };
+        const buyer = sl.buyerId ? (this.state.masters.buyers.find(b => b.id === sl.buyerId) || { name: '' }) : { name: '' };
         return {
-          'Gate Pass #': o.gatePassNo,
-          'Date': o.dateTime,
-          'Source Lot ID': o.lotId,
-          'Farmer': farmer.name,
+          'Shop Lot ID': sl.shopLotId,
+          'Converted Date': sl.dateTime,
+          'Owner': 'SHOP OWNER (Loose Conv.)',
           'Commodity': comm.name,
-          'Dispatched Bags': o.bags,
-          'Purpose': o.type,
-          'Consignee / Receiver': o.receiver,
-          'Vehicle #': o.vehicleNo,
-          'Notes': o.notes
+          '50 kg Bags': sl.bags,
+          'Total kg': sl.totalKg,
+          'Status': sl.status,
+          'Sold To (Buyer)': buyer.name,
+          'Shop Bill No.': sl.billNumber || ''
         };
       });
-      const wsOutward = XLSX.utils.json_to_sheet(outwardRows.length ? outwardRows : [{ Info: 'No outward dispatches' }]);
-      XLSX.utils.book_append_sheet(wb, wsOutward, 'Outward_Dispatches');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shopRows.length ? shopRows : [{ Info: 'No shop converted bags' }]), 'Shop_50kg_Converted_Stock');
 
-      // Sheet 3: Sales Ledger
+      // Sheet 3: Shop Owner Loose Summary
+      const poolRows = Object.values(this.getLoosePoolByCommodity()).map(entry => {
+        const comm = this.state.masters.commodities.find(c => c.id === entry.commodityId) || { name: 'Unknown' };
+        return {
+          'Credited To': 'SHOP OWNER',
+          'Commodity': comm.name,
+          'Total Loose Collected (kg)': entry.totalCollectedKg,
+          'Converted to 50kg (kg)': entry.totalConvertedKg,
+          'Unconverted Loose Balance (kg)': entry.availableKg,
+          'Convertible 50kg Bags': entry.convertible50KgBags
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(poolRows.length ? poolRows : [{ Info: 'Empty' }]), 'Shop_Owner_Loose_Pool');
+
+      // Sheet 4: Sales Ledger
       const salesRows = this.state.sales.map(s => {
-        const farmer = this.state.masters.farmers.find(f => f.id === s.farmerId) || { name: 'Unknown', village: '' };
+        const isShop = s.ownerType === 'shop';
+        const farmer = isShop ? { name: 'SHOP OWNER', village: '' } : (this.state.masters.farmers.find(f => f.id === s.farmerId) || { name: 'Unknown', village: '' });
         const buyer = this.state.masters.buyers.find(b => b.id === s.buyerId) || { name: 'Unknown' };
         const comm = this.state.masters.commodities.find(c => c.id === s.commodityId) || { name: 'Unknown' };
         return {
-          'Bill Number': s.billNumber,
-          'Date': s.dateTime,
-          'Buyer': buyer.name,
+          'Shop Bill No.': s.billNumber || '',
+          'Sale Date': s.dateTime,
+          'Sold To (Buyer)': buyer.name,
           'Lot ID': s.lotId,
+          'Seller / Owner': farmer.name,
           'Commodity': comm.name,
-          'Sold Kuntal Bags': s.soldBags,
-          'Residual Loose (kg)': s.residualLooseKg,
-          'Total Net Weight (Qtl)': (s.soldBags + (s.residualLooseKg / 100)).toFixed(2),
-          'Farmer Credited': farmer.name,
-          'Village': farmer.village,
+          'Sold Bags': s.soldBags,
+          'Bag Size (kg)': s.bagSizeKg || 100,
+          'Total Weight (kg)': s.soldBags * (s.bagSizeKg || 100),
           'Rate / Quintal': s.ratePerQtl,
           'Buyer Payable ₹': s.totalBuyerPayable
         };
       });
-      const wsSales = XLSX.utils.json_to_sheet(salesRows);
-      XLSX.utils.book_append_sheet(wb, wsSales, 'Sales_Audit_Ledger');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(salesRows.length ? salesRows : [{ Info: 'Empty' }]), 'Sales_Audit_Ledger');
 
-      // Sheet 4: Farmers Master
-      const wsFarmers = XLSX.utils.json_to_sheet(this.state.masters.farmers);
-      XLSX.utils.book_append_sheet(wb, wsFarmers, 'Master_Farmers');
+      // Sheet 5: Outward Dispatches
+      const outwardRows = (this.state.outwardDispatches || []).map(o => {
+        const farmer = this.state.masters.farmers.find(f => f.id === o.farmerId) || { name: 'Unknown' };
+        const comm = this.state.masters.commodities.find(c => c.id === o.commodityId) || { name: 'Unknown' };
+        return {
+          'Gate Pass #': o.gatePassNo,
+          'Date': o.dateTime,
+          'Lot ID': o.lotId,
+          'Farmer': farmer.name,
+          'Commodity': comm.name,
+          'Dispatched Bags': o.bags,
+          'Purpose': o.type,
+          'Receiver': o.receiver,
+          'Vehicle #': o.vehicleNo,
+          'Notes': o.notes
+        };
+      });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(outwardRows.length ? outwardRows : [{ Info: 'No outward dispatches' }]), 'Outward_Dispatches');
 
       const dateStr = new Date().toISOString().slice(0, 10);
-      XLSX.writeFile(wb, `GTCO_Stock_Tracker_Urad_Ledger_${dateStr}.xlsx`);
+      XLSX.writeFile(wb, `GTCO_Stock_Tracker_Ledger_${dateStr}.xlsx`);
     }
 
     // -------------------------------------------------------------

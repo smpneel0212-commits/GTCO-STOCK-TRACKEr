@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>GTCO Stock Tracker - APMC Inward, Outward & Ledger Platform</title>
+  <title>GTCO Stock Tracker - APMC Inward, Shop Stock, Weighing & Sales Platform</title>
 
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -47,7 +47,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=3.0">
+  <link rel="stylesheet" href="style.css?v=4.0">
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-600 selection:text-white">
 
@@ -63,7 +63,7 @@
           🌾
         </div>
         <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">GTCO Stock Tracker</h1>
-        <p class="text-xs text-slate-500 font-medium">APMC Inward, Outward & Inventory Platform</p>
+        <p class="text-xs text-slate-500 font-medium">APMC Inward, Shop Stock, Weighing & Sales</p>
       </div>
 
       <!-- Auth Form -->
@@ -133,88 +133,88 @@
 
     <!-- HEADER -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-16">
+      <div class="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8">
+        <div class="flex items-center justify-between h-16 gap-2">
           
           <!-- Brand & User Profile -->
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-800 to-brand-600 flex items-center justify-center text-white font-extrabold text-sm shadow-md shadow-brand-700/20">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-brand-800 to-brand-600 flex items-center justify-center text-white font-extrabold text-xs sm:text-sm shadow-md shadow-brand-700/20 flex-shrink-0">
               APMC
             </div>
-            <div>
-              <div class="flex items-center gap-2">
-                <h1 class="text-base sm:text-lg font-extrabold text-slate-900 tracking-tight">GTCO Stock Tracker</h1>
-                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-800 border border-brand-200">
-                  <span class="w-1.5 h-1.5 rounded-full bg-brand-600 mr-1.5 animate-pulse"></span> Live Mandi
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight truncate">GTCO Stock Tracker</h1>
+                <span class="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-800 border border-brand-200">
+                  <span class="w-1.5 h-1.5 rounded-full bg-brand-600 mr-1.5 animate-pulse"></span> Live
                 </span>
               </div>
-              <p class="text-xs text-slate-500 font-medium hidden sm:block">Inward • Outward Dispatch • 50kg Inventory</p>
+              <p class="text-[11px] text-slate-500 font-medium hidden sm:block truncate">Inward • Shop Stock • Loose 50kg • Sales</p>
             </div>
 
             <!-- User Auth Badge & Lock Action -->
-            <div class="flex items-center gap-1 pl-2 sm:pl-3 border-l border-slate-200 ml-1">
-              <span class="hidden lg:flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
+            <div class="flex items-center gap-1 pl-2 border-l border-slate-200 ml-1">
+              <span class="hidden xl:flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
                 <i data-lucide="user-check" class="w-3.5 h-3.5 text-brand-700"></i>
                 <span>SHARNU PATIL</span>
               </span>
-              <button onclick="app.logout()" title="Lock Ledger / Switch User" class="flex items-center gap-1 px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+              <button onclick="app.logout()" title="Lock Ledger / Switch User" class="flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
                 <i data-lucide="lock" class="w-3.5 h-3.5 text-rose-600"></i>
-                <span class="hidden sm:inline">Lock</span>
+                <span class="hidden lg:inline">Lock</span>
               </button>
             </div>
           </div>
 
           <!-- Desktop Navigation Tabs -->
           <nav class="hidden md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200">
-            <button id="nav-btn-inward" onclick="app.navigate('inward')" class="nav-tab active flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
-              <i data-lucide="arrow-down-left" class="w-4 h-4 text-emerald-600"></i>
-              <span>Inward Lots</span>
-              <span id="badge-inward-count" class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">0</span>
+            <button id="nav-btn-inward" onclick="app.navigate('inward')" class="nav-tab active flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="arrow-down-left" class="w-3.5 h-3.5 text-emerald-600"></i>
+              <span>Inward & Lots</span>
+              <span id="badge-inward-count" class="text-[10px] px-1.5 rounded-full bg-slate-200 text-slate-700">0</span>
             </button>
-            <button id="nav-btn-outward" onclick="app.navigate('outward')" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
-              <i data-lucide="arrow-up-right" class="w-4 h-4 text-amber-600"></i>
-              <span>Outward Stock</span>
-              <span id="badge-outward-count" class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">0</span>
+            <button id="nav-btn-shopstock" onclick="app.navigate('shopstock')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="store" class="w-3.5 h-3.5 text-indigo-600"></i>
+              <span>Shop Stock & Loose</span>
+              <span id="badge-shopstock-count" class="text-[10px] px-1.5 rounded-full bg-indigo-100 text-indigo-800">0</span>
             </button>
-            <button id="nav-btn-sales" onclick="app.navigate('sales')" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
-              <i data-lucide="scale" class="w-4 h-4 text-blue-600"></i>
-              <span>Sales & Weighing</span>
-              <span id="badge-sales-count" class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">0</span>
+            <button id="nav-btn-outward" onclick="app.navigate('outward')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="truck" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>Outward</span>
+              <span id="badge-outward-count" class="text-[10px] px-1.5 rounded-full bg-slate-200 text-slate-700">0</span>
             </button>
-            <button id="nav-btn-loose" onclick="app.navigate('loose')" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
-              <i data-lucide="wheat" class="w-4 h-4 text-emerald-700"></i>
-              <span>Farmer Loose Stock</span>
-              <span id="badge-loose-count" class="ml-1 text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700">0</span>
+            <button id="nav-btn-sales" onclick="app.navigate('sales')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="receipt" class="w-3.5 h-3.5 text-blue-600"></i>
+              <span>Sales & Bills</span>
+              <span id="badge-sales-count" class="text-[10px] px-1.5 rounded-full bg-slate-200 text-slate-700">0</span>
             </button>
-            <button id="nav-btn-master" onclick="app.navigate('master')" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all">
-              <i data-lucide="sliders" class="w-4 h-4 text-slate-600"></i>
+            <button id="nav-btn-master" onclick="app.navigate('master')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="sliders" class="w-3.5 h-3.5 text-slate-600"></i>
               <span>Masters</span>
             </button>
           </nav>
 
           <!-- Header Actions -->
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-1.5 flex-shrink-0">
             <!-- Link to GTCO-LEDGER Advance & Bill Platform -->
-            <a href="https://smpneel0212-commits.github.io/GTCO-LEDGER/" target="_blank" title="Open GTCO Advance & Bill Settlement Ledger" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-xs transition border border-emerald-700">
+            <a href="https://smpneel0212-commits.github.io/GTCO-LEDGER/" target="_blank" title="Open GTCO Advance & Bill Settlement Ledger" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-xs transition border border-emerald-700">
               <i data-lucide="hand-coins" class="w-3.5 h-3.5 text-amber-300"></i>
-              <span class="hidden sm:inline">GTCO Ledger</span>
-              <span class="text-[10px] bg-emerald-700 text-emerald-100 px-1.5 py-0.2 rounded font-mono">ADV</span>
+              <span class="hidden lg:inline">GTCO Ledger</span>
+              <span class="text-[10px] bg-emerald-700 text-emerald-100 px-1 rounded font-mono">ADV</span>
             </a>
             <!-- Excel Export -->
-            <button onclick="app.exportToExcel()" title="Export Inward, Outward & Ledger to Excel" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
+            <button onclick="app.exportToExcel()" title="Export All Ledgers to Excel" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-              <span>Export</span>
+              <span class="hidden xl:inline">Export</span>
             </button>
 
             <!-- New Outward Button -->
-            <button onclick="app.openNewOutwardModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition">
-              <i data-lucide="truck" class="w-4 h-4"></i>
+            <button onclick="app.openNewOutwardModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition">
+              <i data-lucide="truck" class="w-3.5 h-3.5"></i>
               <span>+ Outward</span>
             </button>
 
             <!-- New Inward Button -->
-            <button onclick="app.openNewInwardModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm transition">
-              <i data-lucide="plus" class="w-4 h-4"></i>
+            <button onclick="app.openNewInwardModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
               <span>+ Inward</span>
             </button>
           </div>
@@ -228,17 +228,17 @@
           <i data-lucide="arrow-down-left" class="w-4 h-4 mb-0.5 text-emerald-600"></i>
           <span>Inward</span>
         </button>
+        <button id="mob-nav-shopstock" onclick="app.navigate('shopstock')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
+          <i data-lucide="store" class="w-4 h-4 mb-0.5 text-indigo-600"></i>
+          <span>Shop</span>
+        </button>
         <button id="mob-nav-outward" onclick="app.navigate('outward')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
           <i data-lucide="truck" class="w-4 h-4 mb-0.5 text-amber-600"></i>
           <span>Outward</span>
         </button>
         <button id="mob-nav-sales" onclick="app.navigate('sales')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
-          <i data-lucide="scale" class="w-4 h-4 mb-0.5 text-blue-600"></i>
+          <i data-lucide="receipt" class="w-4 h-4 mb-0.5 text-blue-600"></i>
           <span>Sales</span>
-        </button>
-        <button id="mob-nav-loose" onclick="app.navigate('loose')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
-          <i data-lucide="wheat" class="w-4 h-4 mb-0.5 text-emerald-700"></i>
-          <span>Loose</span>
         </button>
         <a href="https://smpneel0212-commits.github.io/GTCO-LEDGER/" target="_blank" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-emerald-800">
           <i data-lucide="hand-coins" class="w-4 h-4 mb-0.5 text-amber-600"></i>
@@ -252,82 +252,82 @@
     </header>
 
     <!-- MAIN APP CONTAINER -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+    <main class="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5">
 
       <!-- REAL-TIME KPI SUMMARY BANNER (Filters adaptively) -->
       <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <!-- KPI 1: Inward Total Received -->
-        <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200 flex-shrink-0">
-            <i data-lucide="arrow-down-left" class="w-5 h-5"></i>
-          </div>
-          <div class="min-w-0">
-            <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Inward Stock</div>
-            <div class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
-              <span id="kpi-inward-bags">0</span> <span class="text-xs font-semibold text-slate-500">bags</span>
-            </div>
-            <div class="text-[11px] text-slate-400 truncate" id="kpi-inward-lots-sub">0 lots received</div>
-          </div>
-        </div>
-
-        <!-- KPI 2: Outward Total Dispatched -->
+        <!-- KPI 1: Unweighed Raw Stock -->
         <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3">
           <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-200 flex-shrink-0">
-            <i data-lucide="truck" class="w-5 h-5"></i>
-          </div>
-          <div class="min-w-0">
-            <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Outward Dispatched</div>
-            <div class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
-              <span id="kpi-outward-bags">0</span> <span class="text-xs font-semibold text-slate-500">bags</span>
-            </div>
-            <div class="text-[11px] text-slate-400 truncate" id="kpi-outward-trips-sub">0 dispatch trips</div>
-          </div>
-        </div>
-
-        <!-- KPI 3: Current Stock on Hand in Godown -->
-        <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3">
-          <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center border border-blue-200 flex-shrink-0">
             <i data-lucide="box" class="w-5 h-5"></i>
           </div>
           <div class="min-w-0">
-            <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Godown Balance</div>
-            <div class="text-lg sm:text-xl font-extrabold text-blue-700 leading-tight">
-              <span id="kpi-balance-bags">0</span> <span class="text-xs font-semibold text-slate-500">bags in store</span>
+            <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Unweighed Raw Stock</div>
+            <div class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+              <span id="kpi-unweighed-bags">0</span> <span class="text-xs font-semibold text-slate-500">raw bags</span>
             </div>
-            <div class="text-[11px] text-slate-400 truncate">(Inward minus Outward)</div>
+            <div class="text-[11px] text-slate-400 truncate" id="kpi-inward-total-sub">0 total inward • 0 outward</div>
           </div>
         </div>
 
-        <!-- KPI 4: Residual Loose Stock -->
-        <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3">
+        <!-- KPI 2: Weighed (Not Sold) - Shop Stock -->
+        <div onclick="app.navigate('shopstock')" class="cursor-pointer bg-white p-4 rounded-2xl border border-indigo-200/90 hover:border-indigo-400 shadow-xs flex items-center gap-3 transition">
+          <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center border border-indigo-200 flex-shrink-0">
+            <i data-lucide="scale" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold text-indigo-700 uppercase tracking-wider">Weighed (Not Sold)</div>
+            <div class="text-lg sm:text-xl font-extrabold text-indigo-900 leading-tight">
+              <span id="kpi-weighed-unsold-bags">0</span> <span class="text-xs font-semibold text-indigo-600">bags in shop</span>
+            </div>
+            <div class="text-[11px] text-slate-500 truncate" id="kpi-weighed-unsold-sub">0 farmer + 0 shop (50kg)</div>
+          </div>
+        </div>
+
+        <!-- KPI 3: Sold to Buyers -->
+        <div onclick="app.navigate('sales')" class="cursor-pointer bg-white p-4 rounded-2xl border border-emerald-200/90 hover:border-emerald-400 shadow-xs flex items-center gap-3 transition">
+          <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center border border-emerald-200 flex-shrink-0">
+            <i data-lucide="check-circle" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">Sold Stock</div>
+            <div class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
+              <span id="kpi-sold-bags">0</span> <span class="text-xs font-semibold text-slate-500">bags sold</span>
+            </div>
+            <div class="text-[11px] text-slate-400 truncate" id="kpi-sold-bills-sub">0 commercial sales</div>
+          </div>
+        </div>
+
+        <!-- KPI 4: Shop Owner Loose Stock -->
+        <div onclick="app.navigate('shopstock')" class="cursor-pointer bg-white p-4 rounded-2xl border border-purple-200/90 hover:border-purple-400 shadow-xs flex items-center gap-3 transition">
           <div class="w-11 h-11 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center border border-purple-200 flex-shrink-0">
             <i data-lucide="wheat" class="w-5 h-5"></i>
           </div>
           <div class="min-w-0">
-            <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Shop Loose Stock</div>
+            <div class="text-[11px] font-bold text-purple-700 uppercase tracking-wider">Shop Owner Loose</div>
             <div class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
               <span id="kpi-loose-kg">0</span> <span class="text-xs font-semibold text-slate-500">kg</span>
             </div>
-            <div class="text-[11px] text-slate-400 truncate" id="kpi-loose-farmers-sub">0 farmers with balance</div>
+            <div class="text-[11px] text-slate-500 truncate" id="kpi-loose-conv-sub">0 × 50kg convertible</div>
           </div>
         </div>
       </section>
 
       <!-- UNIVERSAL SEARCH & DYNAMIC FILTER BAR -->
       <section class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
-        <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           
-          <!-- Text Search -->
+          <!-- Text Search (Matches Bill #, Farmer, Buyer, Commodity, Lot ID, Vehicle #) -->
           <div class="relative flex-1">
             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
               <i data-lucide="search" class="w-4 h-4"></i>
             </div>
-            <input type="text" id="filter-search-text" oninput="app.handleFilterChange()" placeholder="Search by Farmer, Commodity, Lot ID, Vehicle #, Gate Pass, Godown..."
+            <input type="text" id="filter-search-text" oninput="app.handleFilterChange()" placeholder="Search Shop Bill #, Buyer, Farmer, Commodity, Lot ID, Location, Vehicle #..."
               class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-xs sm:text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
           </div>
 
           <!-- Filter Dropdowns -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 flex-shrink-0">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 flex-shrink-0">
             <!-- Filter by Farmer -->
             <select id="filter-farmer" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
               <option value="">👤 All Farmers</option>
@@ -336,6 +336,11 @@
             <!-- Filter by Commodity -->
             <select id="filter-commodity" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
               <option value="">🌾 All Commodities</option>
+            </select>
+
+            <!-- Filter by Buyer -->
+            <select id="filter-buyer" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
+              <option value="">🤝 All Buyers</option>
             </select>
 
             <!-- Filter by Storage Location -->
@@ -347,7 +352,8 @@
             <select id="filter-status" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
               <option value="">🏷️ All Statuses</option>
               <option value="Stored (Unweighed)">Stored (Unweighed)</option>
-              <option value="Weighed & Sold">Weighed & Sold</option>
+              <option value="Weighed (Not Sold)">Weighed (Not Sold)</option>
+              <option value="Sold">Sold</option>
             </select>
           </div>
         </div>
@@ -365,36 +371,42 @@
       </section>
 
       <!-- ========================================== -->
-      <!-- VIEW 1: INWARD LOTS GRID                   -->
+      <!-- VIEW 1: INWARD & LOT LIFECYCLE GRID        -->
       <!-- ========================================== -->
       <section id="view-inward" class="view-panel active space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
           
           <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Inward Farmer Produce Lots</h2>
-              <p class="text-xs text-slate-500">Raw unweighed bags received from farmers into godown</p>
+              <h2 class="text-base font-bold text-slate-900">Inward Lots: Unweighed → Weighed (Not Sold) → Sold</h2>
+              <p class="text-xs text-slate-500">Track whether farmer stock is Unweighed, Weighed & waiting in Shop Stock, or Sold to an APMC Buyer with Shop Bill No.</p>
             </div>
-            <button onclick="app.openNewInwardModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition">
-              <i data-lucide="plus-circle" class="w-4 h-4"></i>
-              <span>Record New Inward</span>
-            </button>
+            <div class="flex items-center gap-2">
+              <button onclick="app.navigate('shopstock')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold transition">
+                <i data-lucide="store" class="w-3.5 h-3.5"></i>
+                <span>View Shop Stock & Loose</span>
+              </button>
+              <button onclick="app.openNewInwardModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition">
+                <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                <span>Record New Inward</span>
+              </button>
+            </div>
           </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
                 <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                  <th class="py-3 px-4">Lot ID</th>
-                  <th class="py-3 px-4">Arrival Date</th>
-                  <th class="py-3 px-4">Farmer Name</th>
-                  <th class="py-3 px-4">Commodity</th>
-                  <th class="py-3 px-4 text-center">Inward Bags</th>
-                  <th class="py-3 px-4 text-center">Dispatched Out</th>
-                  <th class="py-3 px-4 text-center font-extrabold text-blue-700">In Stock</th>
-                  <th class="py-3 px-4">Location</th>
-                  <th class="py-3 px-4 text-center">Status</th>
-                  <th class="py-3 px-4 text-right">Actions</th>
+                  <th class="py-3 px-3">Lot ID</th>
+                  <th class="py-3 px-3">Date</th>
+                  <th class="py-3 px-3">Farmer</th>
+                  <th class="py-3 px-3">Commodity</th>
+                  <th class="py-3 px-3 text-center">Inward (Raw)</th>
+                  <th class="py-3 px-3 text-center text-indigo-700 bg-indigo-50/50">Weighed (Not Sold)</th>
+                  <th class="py-3 px-3 text-emerald-800 bg-emerald-50/40">Sold Status & Buyer</th>
+                  <th class="py-3 px-3">Shop Bill No.</th>
+                  <th class="py-3 px-3 text-center">Store / Outward</th>
+                  <th class="py-3 px-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody id="inward-table-body" class="divide-y divide-slate-100">
@@ -407,7 +419,123 @@
       </section>
 
       <!-- ========================================== -->
-      <!-- VIEW 2: OUTWARD DISPATCHES (NEW!)          -->
+      <!-- VIEW 2: SHOP STOCK & LOOSE 50KG CONVERSION -->
+      <!-- ========================================== -->
+      <section id="view-shopstock" class="view-panel space-y-5">
+
+        <!-- SECTION A: FARMER WEIGHED STOCK KEPT IN SHOP (NOT SOLD YET) -->
+        <div class="bg-white rounded-2xl border border-indigo-200/90 shadow-xs overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-indigo-100 bg-indigo-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <i data-lucide="scale" class="w-4 h-4 text-indigo-700"></i>
+                <h2 class="text-base font-bold text-slate-900">Farmer Weighed Stock (Not Sold — In Shop Stock)</h2>
+              </div>
+              <p class="text-xs text-slate-600">Produce weighed and held in shop while farmer waits for favorable market price. Sell to any APMC buyer when instructed.</p>
+            </div>
+            <span id="shop-farmer-weighed-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">0 Lots Pending Sale</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                  <th class="py-3 px-4">Lot ID</th>
+                  <th class="py-3 px-4">Weighed Date</th>
+                  <th class="py-3 px-4">Farmer Name</th>
+                  <th class="py-3 px-4">Commodity</th>
+                  <th class="py-3 px-4 text-center text-indigo-700">Weighed (Not Sold)</th>
+                  <th class="py-3 px-4">Location</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Sell to Buyer</th>
+                </tr>
+              </thead>
+              <tbody id="shop-farmer-weighed-body" class="divide-y divide-slate-100">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SECTION B: SHOP OWNER LOOSE STOCK POOL & 50KG CONVERSION -->
+        <div class="bg-white rounded-2xl border border-amber-200/90 shadow-xs overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-amber-100 bg-amber-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <i data-lucide="wheat" class="w-4 h-4 text-amber-700"></i>
+                <h2 class="text-base font-bold text-slate-900">Shop Owner Loose Stock (kg) & Convert to 50 kg Bags</h2>
+              </div>
+              <p class="text-xs text-slate-600">All residual loose stock from farmer weighings is credited to the <strong>Shop Owner</strong>. Inspect all loose kg below and convert into standard 50 kg bags.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200">Credited to: SHOP OWNER</span>
+          </div>
+
+          <div class="p-4 sm:p-5 space-y-5">
+            <!-- Step 1: Loose Stock Summary & Conversion Controls -->
+            <div id="shop-loose-conversion-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Rendered dynamically per commodity -->
+            </div>
+
+            <!-- Step 2: Detailed Source Loose Stock Audit List (See all loose stocks first!) -->
+            <div class="border border-slate-200 rounded-xl overflow-hidden">
+              <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Detailed Loose Stock Entries (Credited to Shop Owner)</h3>
+                <span id="shop-loose-source-total-pill" class="text-xs font-mono font-bold text-rose-700">0 kg Total Collected</span>
+              </div>
+              <div class="overflow-x-auto max-h-72 overflow-y-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="bg-slate-50/70 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider sticky top-0">
+                      <th class="py-2 px-3">Lot ID</th>
+                      <th class="py-2 px-3">Weighed Date</th>
+                      <th class="py-2 px-3">From Farmer Lot</th>
+                      <th class="py-2 px-3">Commodity</th>
+                      <th class="py-2 px-3 text-right">Loose Weight (kg)</th>
+                      <th class="py-2 px-3 text-right">Credited Account</th>
+                    </tr>
+                  </thead>
+                  <tbody id="shop-loose-source-body" class="divide-y divide-slate-100">
+                    <!-- Dynamically populated -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION C: SHOP OWNER CONVERTED 50 KG BAGS (IN SHOP STOCK -> SOLD) -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+          <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Shop Owner Converted 50 kg Bags (Shop Stock & Sales)</h2>
+              <p class="text-xs text-slate-500">50 kg bags packed from Shop Owner loose stock. Tracked as Weighed (Not Sold) until sold to an APMC buyer with Bill No.</p>
+            </div>
+            <span id="shop-converted-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">0 Batches</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                  <th class="py-3 px-4">Shop Lot ID</th>
+                  <th class="py-3 px-4">Converted Date</th>
+                  <th class="py-3 px-4">Owner</th>
+                  <th class="py-3 px-4">Commodity</th>
+                  <th class="py-3 px-4 text-center text-indigo-700 bg-indigo-50/50">Weighed (Not Sold)</th>
+                  <th class="py-3 px-4 text-emerald-800 bg-emerald-50/40">Sold Status & Buyer</th>
+                  <th class="py-3 px-4">Shop Bill No.</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="shop-converted-bags-body" class="divide-y divide-slate-100">
+                <!-- Dynamically populated -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ========================================== -->
+      <!-- VIEW 3: OUTWARD DISPATCHES                 -->
       <!-- ========================================== -->
       <section id="view-outward" class="view-panel space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
@@ -448,30 +576,41 @@
       </section>
 
       <!-- ========================================== -->
-      <!-- VIEW 3: SALES & WEIGHING AUDIT LEDGER      -->
+      <!-- VIEW 4: SALES & BILL NUMBER VERIFICATION   -->
       <!-- ========================================== -->
       <section id="view-sales" class="view-panel space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
           
-          <div class="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between">
+          <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div>
-              <h2 class="text-base font-bold text-slate-900">APMC Commercial Sale Ledger</h2>
-              <p class="text-xs text-slate-500">Transactions split strictly into whole 50kg standard bags and residual loose weight</p>
+              <h2 class="text-base font-bold text-slate-900">APMC Commercial Sales & Shop Bill Ledger</h2>
+              <p class="text-xs text-slate-500">Verify buyer, sold quantity, and enter or fetch by Shop Bill Number</p>
             </div>
+
+            <!-- Direct Fetch by Shop Bill Number -->
+            <form onsubmit="app.handleBillLookup(event)" class="flex items-center gap-2">
+              <div class="relative">
+                <i data-lucide="file-search" class="w-4 h-4 text-slate-400 absolute left-3 top-2.5"></i>
+                <input type="text" id="bill-lookup-input" placeholder="Enter Shop Bill # to verify..." class="pl-9 pr-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-500 w-52">
+              </div>
+              <button type="submit" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold transition">
+                Fetch Bill
+              </button>
+            </form>
           </div>
 
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
                 <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                  <th class="py-3 px-4">Bill Number</th>
-                  <th class="py-3 px-4">Date & Time</th>
-                  <th class="py-3 px-4">Buyer / Trader</th>
+                  <th class="py-3 px-4">Shop Bill No.</th>
+                  <th class="py-3 px-4">Sale Date</th>
+                  <th class="py-3 px-4">Sold To (APMC Buyer)</th>
                   <th class="py-3 px-4">Lot ID</th>
+                  <th class="py-3 px-4">Owner (Farmer / Shop)</th>
                   <th class="py-3 px-4">Commodity</th>
-                  <th class="py-3 px-4">Sold Bags (50kg)</th>
-                  <th class="py-3 px-4">Residual Loose</th>
-                  <th class="py-3 px-4">Farmer Credited</th>
+                  <th class="py-3 px-4">Sold Qty</th>
+                  <th class="py-3 px-4">Net Weight</th>
                   <th class="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
@@ -485,70 +624,13 @@
       </section>
 
       <!-- ========================================== -->
-      <!-- VIEW 4: FARMER LOOSE STOCK LEDGER          -->
-      <!-- ========================================== -->
-      <section id="view-loose" class="view-panel space-y-4">
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          
-          <!-- Cumulative Balances Card -->
-          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-            <div class="p-4 sm:p-5 border-b border-slate-100">
-              <h2 class="text-base font-bold text-slate-900">Cumulative Loose Stock by Farmer</h2>
-              <p class="text-xs text-slate-500">Unbagged residual kg (0–49 kg) credited to farmers and retained in shop inventory</p>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                    <th class="py-3 px-4">Farmer Name</th>
-                    <th class="py-3 px-4">Commodity</th>
-                    <th class="py-3 px-4 text-right">Total Loose</th>
-                    <th class="py-3 px-4 text-right">Equiv. 50kg Bags</th>
-                    <th class="py-3 px-4 text-right">Remainder</th>
-                  </tr>
-                </thead>
-                <tbody id="loose-summary-body" class="divide-y divide-slate-100">
-                  <!-- Dynamically populated -->
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Activity History Card -->
-          <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-            <div class="p-4 sm:p-5 border-b border-slate-100">
-              <h2 class="text-base font-bold text-slate-900">Loose Stock Inward Audit Trail</h2>
-              <p class="text-xs text-slate-500">Recent scale settlements depositing loose stock into shop ledger</p>
-            </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs sm:text-sm">
-                <thead>
-                  <tr class="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-                    <th class="py-3 px-4">Bill Ref</th>
-                    <th class="py-3 px-4">Farmer</th>
-                    <th class="py-3 px-4">Lot ID</th>
-                    <th class="py-3 px-4 text-right">Loose Added</th>
-                    <th class="py-3 px-4">Shop Inventory Status</th>
-                  </tr>
-                </thead>
-                <tbody id="loose-audit-body" class="divide-y divide-slate-100">
-                  <!-- Dynamically populated -->
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      <!-- ========================================== -->
       <!-- VIEW 5: MASTER SETTINGS (LIKE PAISABHAI)   -->
       <!-- ========================================== -->
       <section id="view-master" class="view-panel space-y-5">
         <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-base sm:text-lg font-extrabold text-slate-900">APMC Master Configuration</h2>
-            <p class="text-xs text-slate-500">Define your own Farmers, Commodities, Godown Locations, and Buyers</p>
+            <p class="text-xs text-slate-500">Define your own Farmers, Commodities, Godown Locations, and APMC Market Buyers</p>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="app.populateDefaultAPMCCommodities()" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-bold transition flex items-center gap-1.5">
@@ -559,26 +641,26 @@
         </div>
 
         <!-- Master Sub-Tabs Nav -->
-        <div class="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
           <button id="master-tab-farmers" onclick="app.switchMasterTab('farmers')" class="master-subtab active px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
             <i data-lucide="users" class="w-4 h-4"></i>
             <span>Farmers Directory</span>
-            <span id="badge-master-farmers" class="ml-1 px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
+            <span id="badge-master-farmers" class="ml-1 px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
           </button>
           <button id="master-tab-commodities" onclick="app.switchMasterTab('commodities')" class="master-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
             <i data-lucide="wheat" class="w-4 h-4"></i>
             <span>Commodities Master</span>
-            <span id="badge-master-commodities" class="ml-1 px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
+            <span id="badge-master-commodities" class="ml-1 px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
           </button>
           <button id="master-tab-locations" onclick="app.switchMasterTab('locations')" class="master-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
             <i data-lucide="map-pin" class="w-4 h-4"></i>
             <span>Storage Locations</span>
-            <span id="badge-master-locations" class="ml-1 px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
+            <span id="badge-master-locations" class="ml-1 px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
           </button>
           <button id="master-tab-buyers" onclick="app.switchMasterTab('buyers')" class="master-subtab px-3.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5">
             <i data-lucide="briefcase" class="w-4 h-4"></i>
             <span>Buyers Directory</span>
-            <span id="badge-master-buyers" class="ml-1 px-1.5 py-0.2 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
+            <span id="badge-master-buyers" class="ml-1 px-1.5 rounded-full bg-slate-200 text-slate-700 text-[10px]">0</span>
           </button>
         </div>
 
@@ -676,8 +758,8 @@
         <div id="master-panel-buyers" class="master-panel hidden bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
           <div class="p-4 border-b border-slate-100 flex items-center justify-between">
             <div>
-              <h3 class="text-sm font-bold text-slate-900">Buyers / Traders Directory</h3>
-              <p class="text-xs text-slate-500">Purchasing traders and grain companies</p>
+              <h3 class="text-sm font-bold text-slate-900">APMC Buyers / Traders Directory</h3>
+              <p class="text-xs text-slate-500">Purchasing traders and grain companies in your APMC market</p>
             </div>
             <button onclick="app.openBuyerModal()" class="px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition flex items-center gap-1">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
@@ -769,7 +851,7 @@
             <label for="inward-bags" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Unweighed Raw Bags *
             </label>
-            <input type="number" id="inward-bags" min="1" required placeholder="e.g. 10" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+            <input type="number" step="0.5" id="inward-bags" min="0.5" required placeholder="e.g. 10" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
           </div>
 
           <div>
@@ -805,7 +887,211 @@
   </div>
 
   <!-- ========================================== -->
-  <!-- MODAL: RECORD OUTWARD DISPATCH (NEW!)      -->
+  <!-- MODAL: WEIGH STOCK (KEEP IN SHOP OR SELL)  -->
+  <!-- ========================================== -->
+  <div id="modal-weigh" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Weigh Farmer Produce</h3>
+          <p class="text-xs text-slate-500">Weigh stock first — keep in Shop Stock (Not Sold) or proceed directly to Sell</p>
+        </div>
+        <button onclick="app.closeModal('modal-weigh')" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-weigh" onsubmit="app.handleWeighSubmit(event, false)" class="space-y-4">
+        <input type="hidden" id="weigh-lot-id">
+
+        <!-- Lot Quick Callout -->
+        <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div>
+            <span class="text-slate-500 block">Lot ID</span>
+            <span id="weigh-display-lot" class="font-mono font-bold text-slate-900">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Farmer</span>
+            <span id="weigh-display-farmer" class="font-bold text-slate-900 truncate block">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Commodity</span>
+            <span id="weigh-display-commodity" class="font-bold text-slate-900 truncate block">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Raw Inward</span>
+            <span id="weigh-display-rawbags" class="font-bold text-slate-900">--</span>
+          </div>
+        </div>
+
+        <!-- Weighing Date & Bag Unit -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="weigh-datetime" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Weighing Date & Time *</label>
+            <input type="datetime-local" id="weigh-datetime" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+          <div>
+            <label for="weigh-unit-kg" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Standard Bag Unit *</label>
+            <select id="weigh-unit-kg" onchange="app.handleWeighUnitChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+              <option value="50">50 kg Standard Bag</option>
+              <option value="100">100 kg Quintal (Kuntal) Bag</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Scale Calculation Box -->
+        <div class="p-4 bg-indigo-50/70 border border-indigo-200 rounded-2xl space-y-3">
+          <div class="flex items-center gap-1.5 text-xs font-bold text-indigo-900 uppercase tracking-wider">
+            <i data-lucide="scale" class="w-4 h-4 text-indigo-600"></i>
+            <span>Scale Weight Entry</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Total Net Weight (kg)</label>
+              <input type="number" step="0.1" id="weigh-input-total-kg" oninput="app.handleWeighTotalChange()" placeholder="e.g. 575"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white text-slate-900">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Whole Bags (<span id="weigh-unit-label">50</span> kg)</label>
+              <input type="number" id="weigh-input-bags" oninput="app.handleWeighBagOrLooseChange()" min="0" required placeholder="e.g. 11"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white text-slate-900">
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Residual Loose (kg)</label>
+              <input type="number" step="0.1" id="weigh-input-loose" oninput="app.handleWeighBagOrLooseChange()" min="0" required placeholder="e.g. 25"
+                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white text-slate-900">
+            </div>
+          </div>
+
+          <div class="text-[11px] font-mono text-indigo-950 bg-indigo-100/80 p-2 rounded-lg text-center font-bold" id="weigh-live-calc-text">
+            Yield: 0 Whole Bags (0 kg) + 0 kg Loose = 0 kg Total Net
+          </div>
+        </div>
+
+        <!-- Shop Owner Loose Notice -->
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+          <i data-lucide="info" class="w-4 h-4 text-amber-700 flex-shrink-0 mt-0.5"></i>
+          <div>
+            <strong>Shop Loose Stock Credit:</strong> Any residual loose weight (<span id="weigh-loose-notice-kg" class="font-bold">0 kg</span>) will be credited to <strong>Shop Owner Loose Stock</strong> (convertible to 50 kg bags in Shop Stock).
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-2">
+          <button type="button" onclick="app.closeModal('modal-weigh')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5">
+            <i data-lucide="store" class="w-3.5 h-3.5"></i>
+            <span>Save as Weighed (Not Sold — Keep in Shop)</span>
+          </button>
+          <button type="button" onclick="app.handleWeighSubmit(event, true)" class="px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm flex items-center justify-center gap-1.5">
+            <i data-lucide="arrow-right-circle" class="w-3.5 h-3.5"></i>
+            <span>Weigh & Sell Now</span>
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: SELL WEIGHED STOCK TO APMC BUYER    -->
+  <!-- ========================================== -->
+  <div id="modal-sell" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 id="sell-modal-title" class="text-base font-extrabold text-slate-900">Sell Weighed Stock to Buyer</h3>
+          <p class="text-xs text-slate-500">Assign APMC Buyer and optionally record the Shop Bill Number</p>
+        </div>
+        <button onclick="app.closeModal('modal-sell')" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-sell" onsubmit="app.handleSellSubmit(event)" class="space-y-4">
+        <input type="hidden" id="sell-target-type">
+        <input type="hidden" id="sell-target-id">
+
+        <!-- Summary Box -->
+        <div class="p-3 bg-emerald-50/70 rounded-2xl border border-emerald-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div>
+            <span class="text-slate-500 block">Lot ID</span>
+            <span id="sell-display-lot" class="font-mono font-bold text-slate-900">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Owner</span>
+            <span id="sell-display-owner" class="font-bold text-slate-900 truncate block">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Commodity</span>
+            <span id="sell-display-commodity" class="font-bold text-slate-900 truncate block">--</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Weighed Qty</span>
+            <span id="sell-display-qty" class="font-bold text-emerald-800">--</span>
+          </div>
+        </div>
+
+        <!-- APMC Buyer Select + Inline Quick-Add -->
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="sell-buyer" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+              Sold To (APMC Buyer / Trader) *
+            </label>
+            <button type="button" onclick="app.openBuyerModal(true)" class="text-[11px] text-brand-700 hover:text-brand-800 font-bold flex items-center gap-1 hover:underline">
+              <i data-lucide="plus-circle" class="w-3 h-3"></i> + Add Buyer
+            </button>
+          </div>
+          <select id="sell-buyer" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+            <option value="" disabled selected>-- Select Buyer --</option>
+          </select>
+        </div>
+
+        <!-- Shop Bill Number (Blank Allowed!) & Sale Date -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="sell-bill-number" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Shop Bill No. <span class="text-slate-400 font-normal normal-case">(Optional / Blank space)</span>
+            </label>
+            <input type="text" id="sell-bill-number" placeholder="Leave blank or enter Bill #" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+
+          <div>
+            <label for="sell-datetime" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Sale Date & Time *
+            </label>
+            <input type="datetime-local" id="sell-datetime" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+        </div>
+
+        <!-- Rate & Total Payable -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="sell-rate" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Rate per Quintal (100 kg) ₹
+            </label>
+            <input type="number" id="sell-rate" oninput="app.updateSellAmountPreview()" placeholder="e.g. 7600" value="7600" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Buyer Payable
+            </label>
+            <input type="text" id="sell-buyer-amount" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-900 font-mono font-extrabold text-sm" value="₹ 0.00">
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
+          <button type="button" onclick="app.closeModal('modal-sell')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">Confirm Sale</button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: RECORD OUTWARD DISPATCH             -->
   <!-- ========================================== -->
   <div id="modal-outward" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
@@ -842,7 +1128,7 @@
             <span id="outward-info-commodity" class="font-bold text-slate-900">--</span>
           </div>
           <div>
-            <span class="text-slate-500 block">Available in Godown</span>
+            <span class="text-slate-500 block">Available in Store</span>
             <span id="outward-info-available" class="font-bold text-blue-700 font-mono">0 Bags</span>
           </div>
         </div>
@@ -870,7 +1156,7 @@
             <label for="outward-bags" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Outward Bags to Dispatch *
             </label>
-            <input type="number" id="outward-bags" min="1" required placeholder="e.g. 10" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900">
+            <input type="number" step="0.5" id="outward-bags" min="0.5" required placeholder="e.g. 10" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900">
           </div>
 
           <div>
@@ -930,7 +1216,7 @@
         </button>
       </div>
 
-      <div id="outward-slip-print-area" class="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs space-y-3 font-sans">
+      <div id="outward-slip-print-area" class="print-target p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs space-y-3 font-sans">
         <!-- Rendered by JS -->
       </div>
 
@@ -944,156 +1230,18 @@
   </div>
 
   <!-- ========================================== -->
-  <!-- MODAL: WEIGHING & SALE CHECKOUT            -->
-  <!-- ========================================== -->
-  <div id="modal-sale" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
-    <div class="bg-white rounded-3xl max-w-xl w-full p-6 shadow-2xl border border-slate-100 space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <div>
-          <h3 class="text-base font-extrabold text-slate-900">Scale Weighing & Commercial Sale</h3>
-          <p class="text-xs text-slate-500">Standardized 50kg bag weighing, buyer billing, and loose stock split</p>
-        </div>
-        <button onclick="app.closeModal('modal-sale')" class="text-slate-400 hover:text-slate-600 p-1">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-
-      <form id="form-sale" onsubmit="app.handleSaleSubmit(event)" class="space-y-4">
-        <input type="hidden" id="sale-lot-id">
-
-        <!-- Lot Quick Callout -->
-        <div class="p-3 bg-slate-50 rounded-2xl border border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <div>
-            <span class="text-slate-500 block">Lot ID</span>
-            <span id="sale-display-lot" class="font-mono font-bold text-slate-900">--</span>
-          </div>
-          <div>
-            <span class="text-slate-500 block">Farmer</span>
-            <span id="sale-display-farmer" class="font-bold text-slate-900 truncate block">--</span>
-          </div>
-          <div>
-            <span class="text-slate-500 block">Commodity</span>
-            <span id="sale-display-commodity" class="font-bold text-slate-900 truncate block">--</span>
-          </div>
-          <div>
-            <span class="text-slate-500 block">Raw Bags</span>
-            <span id="sale-display-rawbags" class="font-bold text-slate-900">--</span>
-          </div>
-        </div>
-
-        <!-- Scale Calculation Box -->
-        <div class="p-4 bg-amber-50/60 border border-amber-200 rounded-2xl space-y-3">
-          <div class="flex items-center gap-1.5 text-xs font-bold text-amber-900 uppercase tracking-wider">
-            <i data-lucide="scale" class="w-4 h-4 text-amber-600"></i>
-            <span>Scale Weighing Breakdown (50 kg Standard Unit)</span>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Total Net Weight (kg)</label>
-              <input type="number" step="0.1" id="sale-input-total-kg" oninput="app.handleScaleWeightChange()" placeholder="e.g. 575"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white text-slate-900">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Sold Whole Bags (50kg)</label>
-              <input type="number" id="sale-input-bags" oninput="app.handleBagOrLooseChange()" min="0" required placeholder="e.g. 11"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white text-slate-900">
-            </div>
-            <div>
-              <label class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Residual Loose (kg)</label>
-              <input type="number" step="0.1" id="sale-input-loose" oninput="app.handleBagOrLooseChange()" min="0" max="49.99" required placeholder="e.g. 25"
-                class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white text-slate-900">
-            </div>
-          </div>
-
-          <div class="text-[11px] font-mono text-amber-900 bg-amber-100/70 p-2 rounded-lg text-center font-bold" id="sale-live-calc-text">
-            Yield: 0 Whole Bags (0 kg) + 0 kg Loose = 0 kg Total Net
-          </div>
-        </div>
-
-        <!-- Buyer & Commercial Details -->
-        <div class="space-y-3">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="sale-bill-number" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Bill Number *
-              </label>
-              <input type="text" id="sale-bill-number" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
-            </div>
-
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label for="sale-buyer" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
-                  Buyer / Trader *
-                </label>
-                <button type="button" onclick="app.openBuyerModal(true)" class="text-[11px] text-brand-700 hover:text-brand-800 font-bold flex items-center gap-1 hover:underline">
-                  <i data-lucide="plus-circle" class="w-3 h-3"></i> + Add Buyer
-                </button>
-              </div>
-              <select id="sale-buyer" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
-                <option value="" disabled selected>-- Select Buyer --</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="sale-rate" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Rate per Quintal (100 kg) ₹
-              </label>
-              <input type="number" id="sale-rate" oninput="app.handleRateChange()" placeholder="e.g. 7200" value="7000" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                Buyer Payable (Whole Bags Only)
-              </label>
-              <input type="text" id="sale-buyer-amount" readonly class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-900 font-mono font-extrabold text-sm" value="₹ 0.00">
-            </div>
-          </div>
-        </div>
-
-        <!-- Split Preview Cards -->
-        <div class="grid grid-cols-3 gap-2 text-xs">
-          <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200">
-            <span class="block text-emerald-800 font-bold">Buyer Billed</span>
-            <span id="preview-buyer-bags" class="text-sm font-extrabold text-emerald-950">0 Bags</span>
-            <span class="block text-[10px] text-emerald-600">Whole 50kg bags only</span>
-          </div>
-          <div class="p-2.5 rounded-xl bg-blue-50 border border-blue-200">
-            <span class="block text-blue-800 font-bold">Farmer Credit</span>
-            <span id="preview-farmer-credit" class="text-sm font-extrabold text-blue-950">0 + 0 kg</span>
-            <span class="block text-[10px] text-blue-600">Full yield credited</span>
-          </div>
-          <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200">
-            <span class="block text-amber-800 font-bold">Shop Loose Bin</span>
-            <span id="preview-shop-loose" class="text-sm font-extrabold text-amber-950">0 kg</span>
-            <span class="block text-[10px] text-amber-600">Credited to farmer</span>
-          </div>
-        </div>
-
-        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-          <button type="button" onclick="app.closeModal('modal-sale')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Cancel</button>
-          <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">Confirm Sale & Print Slip</button>
-        </div>
-
-      </form>
-    </div>
-  </div>
-
-  <!-- ========================================== -->
-  <!-- MODAL: PRINTABLE SALE SLIP (SAUDA CHITTHI) -->
+  <!-- MODAL: PRINTABLE SALE SLIP / BILL VERIFY   -->
   <!-- ========================================== -->
   <div id="modal-invoice" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-        <h3 class="text-base font-extrabold text-slate-900">APMC Sauda Chitthi / Sale Slip</h3>
+        <h3 class="text-base font-extrabold text-slate-900">APMC Sale Slip & Bill Verification</h3>
         <button onclick="app.closeModal('modal-invoice')" class="text-slate-400 hover:text-slate-600 p-1">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <div id="invoice-print-area" class="p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs space-y-3 font-sans">
+      <div id="invoice-print-area" class="print-target p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs space-y-3 font-sans">
         <!-- Rendered by JS -->
       </div>
 
@@ -1240,7 +1388,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=3.0"></script>
+  <script src="script.js?v=4.0"></script>
 </body>
 </html>
-

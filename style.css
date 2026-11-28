@@ -39,6 +39,17 @@
   display: inline-block;
 }
 
+.shop-lot-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 700;
+  background-color: #fef3c7;
+  border: 1px solid #fcd34d;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.375rem;
+  color: #92400e;
+  display: inline-block;
+}
+
 .loose-badge {
   background-color: #fef2f2;
   color: #991b1b;
@@ -49,14 +60,36 @@
   display: inline-block;
 }
 
+.bill-input-inline {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px dashed #94a3b8;
+  background-color: #f8fafc;
+  border-radius: 0.375rem;
+  padding: 0.2rem 0.45rem;
+  width: 115px;
+  color: #0f172a;
+  transition: all 0.15s ease;
+}
+
+.bill-input-inline:focus {
+  outline: none;
+  border-style: solid;
+  border-color: #15803d;
+  background-color: #ffffff;
+  box-shadow: 0 0 0 2px rgba(21, 128, 61, 0.15);
+}
+
 @media print {
   body * {
     visibility: hidden;
   }
-  #invoice-print-area, #invoice-print-area * {
+  .app-modal.show .print-target,
+  .app-modal.show .print-target * {
     visibility: visible;
   }
-  #invoice-print-area {
+  .app-modal.show .print-target {
     position: absolute;
     left: 0;
     top: 0;
