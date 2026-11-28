@@ -47,7 +47,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=6.0">
+  <link rel="stylesheet" href="style.css?v=6.1">
 </head>
 <body class="bg-slate-50 text-slate-900 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-600 selection:text-white">
 
@@ -131,143 +131,155 @@
   <!-- ========================================== -->
   <div id="app-shell" class="min-h-screen flex flex-col flex-1 hidden">
 
-    <!-- HEADER -->
+    <!-- HEADER (TWO-TIER CLEAN LAYOUT — ZERO OVERLAPS ON ANY SCREEN) -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-xs">
       <div class="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8">
-        <div class="flex items-center justify-between h-16 gap-2">
+
+        <!-- Row 1: Brand & Quick Actions -->
+        <div class="flex flex-wrap items-center justify-between gap-2 py-2.5">
           
           <!-- Brand & User Profile -->
-          <div class="flex items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-2 sm:gap-2.5 min-w-0 max-w-full">
             <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-brand-800 to-brand-600 flex items-center justify-center text-white font-extrabold text-xs sm:text-sm shadow-md shadow-brand-700/20 flex-shrink-0">
               APMC
             </div>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight truncate">GTCO Stock Tracker</h1>
-                <span class="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-800 border border-brand-200">
-                  <span class="w-1.5 h-1.5 rounded-full bg-brand-600 mr-1.5 animate-pulse"></span> Live
+                <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-brand-100 text-brand-800 border border-brand-200 flex-shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-brand-600 mr-1 animate-pulse"></span> Live
                 </span>
               </div>
               <p class="text-[11px] text-slate-500 font-medium hidden sm:block truncate">MC Patil Traders (Sedam) • Patil & Co. (Kalaburagi) • Godown</p>
             </div>
 
             <!-- User Auth Badge & Lock Action -->
-            <div class="flex items-center gap-1 pl-2 border-l border-slate-200 ml-1">
-              <span class="hidden xl:flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
+            <div class="flex items-center gap-1 pl-2 border-l border-slate-200 ml-1 flex-shrink-0">
+              <span class="hidden xl:flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200 whitespace-nowrap">
                 <i data-lucide="user-check" class="w-3.5 h-3.5 text-brand-700"></i>
                 <span>SHARNU PATIL</span>
               </span>
-              <button onclick="app.logout()" title="Lock Ledger / Switch User" class="flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition">
+              <button onclick="app.logout()" title="Lock Ledger / Switch User" class="flex items-center gap-1 px-2 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition flex-shrink-0">
                 <i data-lucide="lock" class="w-3.5 h-3.5 text-rose-600"></i>
-                <span class="hidden lg:inline">Lock</span>
+                <span class="hidden md:inline">Lock</span>
               </button>
             </div>
           </div>
 
-          <!-- Desktop Navigation Tabs -->
-          <nav class="hidden md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200">
-            <button id="nav-btn-inward" onclick="app.navigate('inward')" class="nav-tab active flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
-              <i data-lucide="arrow-down-left" class="w-3.5 h-3.5 text-emerald-600"></i>
-              <span>Inward & Lots</span>
-              <span id="badge-inward-count" class="text-[10px] px-1.5 rounded-full bg-slate-200 text-slate-700">0</span>
-            </button>
-            <button id="nav-btn-shopstock" onclick="app.navigate('shopstock')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
-              <i data-lucide="store" class="w-3.5 h-3.5 text-indigo-600"></i>
-              <span>Shop Stock & Loose</span>
-              <span id="badge-shopstock-count" class="text-[10px] px-1.5 rounded-full bg-indigo-100 text-indigo-800">0</span>
-            </button>
-            <button id="nav-btn-transfers" onclick="app.navigate('transfers')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
-              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-cyan-600"></i>
-              <span>Transfers & Moves</span>
-              <span id="badge-transfers-count" class="text-[10px] px-1.5 rounded-full bg-cyan-100 text-cyan-800">0</span>
-            </button>
-            <button id="nav-btn-outward" onclick="app.navigate('outward')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
-              <i data-lucide="truck" class="w-3.5 h-3.5 text-amber-600"></i>
-              <span>Outward</span>
-              <span id="badge-outward-count" class="text-[10px] px-1.5 rounded-full bg-slate-200 text-slate-700">0</span>
-            </button>
-            <button id="nav-btn-sales" onclick="app.navigate('sales')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
-              <i data-lucide="receipt" class="w-3.5 h-3.5 text-blue-600"></i>
-              <span>Sales & Bills</span>
-              <span id="badge-sales-count" class="text-[10px] px-1.5 rounded-full bg-slate-200 text-slate-700">0</span>
-            </button>
-            <button id="nav-btn-master" onclick="app.navigate('master')" class="nav-tab flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
-              <i data-lucide="sliders" class="w-3.5 h-3.5 text-slate-600"></i>
-              <span>Masters</span>
-            </button>
-          </nav>
-
-          <!-- Header Actions -->
-          <div class="flex items-center gap-1.5 flex-shrink-0">
+          <!-- Header Actions (Cleanly separated from Nav Tabs) -->
+          <div class="flex flex-wrap items-center gap-1.5 max-w-full">
             <!-- Link to GTCO-LEDGER Advance & Bill Platform -->
-            <a href="https://smpneel0212-commits.github.io/GTCO-LEDGER/" target="_blank" title="Open GTCO Advance & Bill Settlement Ledger" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-xs transition border border-emerald-700">
+            <a href="https://smpneel0212-commits.github.io/GTCO-LEDGER/" target="_blank" title="Open GTCO Advance & Bill Settlement Ledger" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold shadow-xs transition border border-emerald-700 whitespace-nowrap">
               <i data-lucide="hand-coins" class="w-3.5 h-3.5 text-amber-300"></i>
               <span class="hidden lg:inline">GTCO Ledger</span>
               <span class="text-[10px] bg-emerald-700 text-emerald-100 px-1 rounded font-mono">ADV</span>
             </a>
+
             <!-- Excel Export -->
-            <button onclick="app.exportToExcel()" title="Export All Ledgers to Excel" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition">
+            <button onclick="app.exportToExcel()" title="Export All Ledgers to Excel" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition whitespace-nowrap">
               <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-              <span class="hidden xl:inline">Export</span>
+              <span class="hidden lg:inline">Export</span>
             </button>
 
             <!-- Clear All Entries -->
-            <button onclick="app.clearAllEntries()" title="Delete All Stock & Sale Entries" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition">
+            <button onclick="app.clearAllEntries()" title="Delete All Stock & Sale Entries" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition whitespace-nowrap">
               <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span class="hidden xl:inline">Clear All</span>
+              <span class="hidden lg:inline">Clear All</span>
             </button>
 
             <!-- Transfer Stock Between Shops / Godown -->
-            <button onclick="app.openTransferModal()" title="Transfer Stock Between MC Patil Traders, Patil & Co., or Godown/Warehouse" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold shadow-sm transition">
+            <button onclick="app.openTransferModal()" title="Transfer Stock Between MC Patil Traders, Patil & Co., or Godown/Warehouse" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold shadow-sm transition whitespace-nowrap">
               <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
               <span class="hidden sm:inline">Transfer</span>
             </button>
 
             <!-- New Outward Button -->
-            <button onclick="app.openNewOutwardModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition">
+            <button onclick="app.openNewOutwardModal()" title="New Outward Dispatch" class="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm transition whitespace-nowrap">
               <i data-lucide="truck" class="w-3.5 h-3.5"></i>
-              <span class="hidden lg:inline">+ Outward</span>
+              <span class="hidden sm:inline">+ Outward</span>
             </button>
 
             <!-- New Inward / Purchase Button -->
-            <button onclick="app.openNewInwardModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm transition">
+            <button onclick="app.openNewInwardModal()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm transition whitespace-nowrap">
               <i data-lucide="plus" class="w-3.5 h-3.5"></i>
-              <span>+ Inward / Buy</span>
+              <span class="hidden sm:inline">+ Inward / Buy</span>
+              <span class="sm:hidden">Inward</span>
             </button>
           </div>
 
         </div>
       </div>
 
-      <!-- Mobile Navigation Sub-bar -->
-      <div class="md:hidden border-t border-slate-200 bg-white grid grid-cols-7 p-1 text-center">
-        <button id="mob-nav-inward" onclick="app.navigate('inward')" class="mob-nav-tab active flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
+      <!-- Row 2 (Desktop): Dedicated Uncrowded Navigation Tabs -->
+      <div class="hidden md:block border-t border-slate-100 bg-slate-50/70">
+        <div class="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-1.5">
+          <nav class="flex flex-wrap items-center gap-1.5">
+            <button id="nav-btn-inward" onclick="app.navigate('inward')" class="nav-tab active flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="arrow-down-left" class="w-3.5 h-3.5 text-emerald-600"></i>
+              <span>Inward & Lots</span>
+              <span id="badge-inward-count" class="text-[10px] px-1.5 rounded-full bg-slate-200 text-slate-700">0</span>
+            </button>
+            <button id="nav-btn-shopstock" onclick="app.navigate('shopstock')" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="store" class="w-3.5 h-3.5 text-indigo-600"></i>
+              <span>Shop Stock & Loose</span>
+              <span id="badge-shopstock-count" class="text-[10px] px-1.5 rounded-full bg-indigo-100 text-indigo-800">0</span>
+            </button>
+            <button id="nav-btn-transfers" onclick="app.navigate('transfers')" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="arrow-left-right" class="w-3.5 h-3.5 text-cyan-600"></i>
+              <span>Transfers & Moves</span>
+              <span id="badge-transfers-count" class="text-[10px] px-1.5 rounded-full bg-cyan-100 text-cyan-800">0</span>
+            </button>
+            <button id="nav-btn-outward" onclick="app.navigate('outward')" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="truck" class="w-3.5 h-3.5 text-amber-600"></i>
+              <span>Outward</span>
+              <span id="badge-outward-count" class="text-[10px] px-1.5 rounded-full bg-slate-200 text-slate-700">0</span>
+            </button>
+            <button id="nav-btn-sales" onclick="app.navigate('sales')" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="receipt" class="w-3.5 h-3.5 text-blue-600"></i>
+              <span>Sales & Bills</span>
+              <span id="badge-sales-count" class="text-[10px] px-1.5 rounded-full bg-slate-200 text-slate-700">0</span>
+            </button>
+            <button id="nav-btn-master" onclick="app.navigate('master')" class="nav-tab flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap">
+              <i data-lucide="sliders" class="w-3.5 h-3.5 text-slate-600"></i>
+              <span>Masters</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Mobile Navigation Sub-bar (Responsive 4-col wrap, zero clipping) -->
+      <div class="md:hidden border-t border-slate-200 bg-white grid grid-cols-4 gap-0.5 p-1 text-center">
+        <button id="mob-nav-inward" onclick="app.navigate('inward')" class="mob-nav-tab active flex flex-col items-center justify-center py-1.5 text-[10px] font-bold text-slate-600 rounded-lg">
           <i data-lucide="arrow-down-left" class="w-4 h-4 mb-0.5 text-emerald-600"></i>
           <span>Inward</span>
         </button>
-        <button id="mob-nav-shopstock" onclick="app.navigate('shopstock')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
+        <button id="mob-nav-shopstock" onclick="app.navigate('shopstock')" class="mob-nav-tab flex flex-col items-center justify-center py-1.5 text-[10px] font-bold text-slate-600 rounded-lg">
           <i data-lucide="store" class="w-4 h-4 mb-0.5 text-indigo-600"></i>
           <span>Shop</span>
         </button>
-        <button id="mob-nav-transfers" onclick="app.navigate('transfers')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
+        <button id="mob-nav-transfers" onclick="app.navigate('transfers')" class="mob-nav-tab flex flex-col items-center justify-center py-1.5 text-[10px] font-bold text-slate-600 rounded-lg">
           <i data-lucide="arrow-left-right" class="w-4 h-4 mb-0.5 text-cyan-600"></i>
           <span>Move</span>
         </button>
-        <button id="mob-nav-outward" onclick="app.navigate('outward')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
+        <button id="mob-nav-outward" onclick="app.navigate('outward')" class="mob-nav-tab flex flex-col items-center justify-center py-1.5 text-[10px] font-bold text-slate-600 rounded-lg">
           <i data-lucide="truck" class="w-4 h-4 mb-0.5 text-amber-600"></i>
           <span>Outward</span>
         </button>
-        <button id="mob-nav-sales" onclick="app.navigate('sales')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
+        <button id="mob-nav-sales" onclick="app.navigate('sales')" class="mob-nav-tab flex flex-col items-center justify-center py-1.5 text-[10px] font-bold text-slate-600 rounded-lg">
           <i data-lucide="receipt" class="w-4 h-4 mb-0.5 text-blue-600"></i>
           <span>Sales</span>
         </button>
-        <a href="https://smpneel0212-commits.github.io/GTCO-LEDGER/" target="_blank" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-emerald-800">
+        <button id="mob-nav-master" onclick="app.navigate('master')" class="mob-nav-tab flex flex-col items-center justify-center py-1.5 text-[10px] font-bold text-slate-600 rounded-lg">
+          <i data-lucide="sliders" class="w-4 h-4 mb-0.5"></i>
+          <span>Masters</span>
+        </button>
+        <a href="https://smpneel0212-commits.github.io/GTCO-LEDGER/" target="_blank" class="mob-nav-tab flex flex-col items-center justify-center py-1.5 text-[10px] font-bold text-emerald-800 rounded-lg">
           <i data-lucide="hand-coins" class="w-4 h-4 mb-0.5 text-amber-600"></i>
           <span>Ledger</span>
         </a>
-        <button id="mob-nav-master" onclick="app.navigate('master')" class="mob-nav-tab flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-600">
-          <i data-lucide="sliders" class="w-4 h-4 mb-0.5"></i>
-          <span>Masters</span>
+        <button onclick="app.exportToExcel()" class="mob-nav-tab flex flex-col items-center justify-center py-1.5 text-[10px] font-bold text-emerald-700 rounded-lg">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 mb-0.5 text-emerald-600"></i>
+          <span>Export</span>
         </button>
       </div>
     </header>
@@ -281,7 +293,7 @@
       </section>
 
       <!-- REAL-TIME KPI SUMMARY BANNER (Filters adaptively) -->
-      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <!-- KPI 1: Unweighed Raw Stock -->
         <div class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs flex items-center gap-3">
           <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center border border-amber-200 flex-shrink-0">
@@ -341,46 +353,46 @@
 
       <!-- UNIVERSAL SEARCH & DYNAMIC FILTER BAR -->
       <section class="bg-white p-4 rounded-2xl border border-slate-200/90 shadow-xs space-y-3">
-        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+        <div class="flex flex-col gap-3">
           
           <!-- Text Search (Matches Bill #, Farmer, Buyer, Commodity, Lot ID, Vehicle #) -->
-          <div class="relative flex-1">
+          <div class="relative w-full">
             <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
               <i data-lucide="search" class="w-4 h-4"></i>
             </div>
-            <input type="text" id="filter-search-text" oninput="app.handleFilterChange()" placeholder="Search Shop Bill #, Buyer, Farmer, Commodity, Lot ID, Location, Vehicle #..."
+            <input type="text" id="filter-search-text" oninput="app.handleFilterChange()" placeholder="Search Shop Bill #, Shop (Sedam / Kalaburagi), Buyer, Farmer, Commodity, Lot ID, Location, Vehicle #..."
               class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-xs sm:text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
           </div>
 
           <!-- Filter Dropdowns -->
-          <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 flex-shrink-0">
+          <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 w-full">
             <!-- Filter by Shop / Establishment -->
-            <select id="filter-shop" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white text-slate-800 focus:ring-2 focus:ring-brand-500">
+            <select id="filter-shop" onchange="app.handleFilterChange()" class="w-full min-w-0 truncate py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-50 focus:bg-white text-slate-800 focus:ring-2 focus:ring-brand-500">
               <option value="">🏪 All Shops & Godown</option>
             </select>
 
             <!-- Filter by Farmer / Source -->
-            <select id="filter-farmer" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
+            <select id="filter-farmer" onchange="app.handleFilterChange()" class="w-full min-w-0 truncate py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
               <option value="">👤 All Farmers & Market</option>
             </select>
 
             <!-- Filter by Commodity -->
-            <select id="filter-commodity" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
+            <select id="filter-commodity" onchange="app.handleFilterChange()" class="w-full min-w-0 truncate py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
               <option value="">🌾 All Commodities</option>
             </select>
 
             <!-- Filter by Buyer -->
-            <select id="filter-buyer" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
+            <select id="filter-buyer" onchange="app.handleFilterChange()" class="w-full min-w-0 truncate py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
               <option value="">🤝 All Buyers</option>
             </select>
 
             <!-- Filter by Storage Location -->
-            <select id="filter-location" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
+            <select id="filter-location" onchange="app.handleFilterChange()" class="w-full min-w-0 truncate py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
               <option value="">📍 All Locations</option>
             </select>
 
             <!-- Filter by Status -->
-            <select id="filter-status" onchange="app.handleFilterChange()" class="py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
+            <select id="filter-status" onchange="app.handleFilterChange()" class="w-full min-w-0 truncate py-2 px-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white text-slate-700 focus:ring-2 focus:ring-brand-500">
               <option value="">🏷️ All Statuses</option>
               <option value="Stored (Unweighed)">Stored (Unweighed)</option>
               <option value="Weighed (Not Sold)">Weighed (Not Sold)</option>
@@ -412,18 +424,18 @@
               <h2 class="text-base font-bold text-slate-900">Inward Lots & Market Purchases: Both Shops Combined</h2>
               <p class="text-xs text-slate-500">Track Farmer Deposits & Own Market Purchases across <strong>MC Patil Traders (Sedam)</strong>, <strong>Patil and Company (Kalaburagi)</strong>, and Godown/Warehouses with live movement tracking.</p>
             </div>
-            <div class="flex items-center gap-2">
-              <button onclick="app.navigate('transfers')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 text-xs font-bold transition">
+            <div class="flex flex-wrap items-center gap-2 flex-shrink-0">
+              <button onclick="app.navigate('transfers')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-cyan-800 text-xs font-bold transition whitespace-nowrap">
                 <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
-                <span>Transfers & Locations</span>
+                <span>Transfers</span>
               </button>
-              <button onclick="app.navigate('shopstock')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold transition">
+              <button onclick="app.navigate('shopstock')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold transition whitespace-nowrap">
                 <i data-lucide="store" class="w-3.5 h-3.5"></i>
-                <span>View Shop Stock & Loose</span>
+                <span>Shop Stock</span>
               </button>
-              <button onclick="app.openNewInwardModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition">
+              <button onclick="app.openNewInwardModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold transition whitespace-nowrap">
                 <i data-lucide="plus-circle" class="w-4 h-4"></i>
-                <span>Record Inward / Market Buy</span>
+                <span>+ Inward / Buy</span>
               </button>
             </div>
           </div>
@@ -463,7 +475,7 @@
         <div class="bg-white rounded-2xl border border-indigo-200/90 shadow-xs overflow-hidden">
           <div class="p-4 sm:p-5 border-b border-indigo-100 bg-indigo-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <i data-lucide="scale" class="w-4 h-4 text-indigo-700"></i>
                 <h2 class="text-base font-bold text-slate-900">Farmer Weighed Stock (Not Sold — In Shop Stock)</h2>
               </div>
@@ -496,7 +508,7 @@
         <div class="bg-white rounded-2xl border border-amber-200/90 shadow-xs overflow-hidden">
           <div class="p-4 sm:p-5 border-b border-amber-100 bg-amber-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <i data-lucide="wheat" class="w-4 h-4 text-amber-700"></i>
                 <h2 class="text-base font-bold text-slate-900">Shop Owner Loose Stock (kg) & Convert to 50 kg Bags</h2>
               </div>
@@ -581,7 +593,7 @@
         <div class="bg-white rounded-2xl border border-cyan-200/90 shadow-xs overflow-hidden">
           <div class="p-4 sm:p-5 border-b border-cyan-100 bg-cyan-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <i data-lucide="map-pinned" class="w-4 h-4 text-cyan-700"></i>
                 <h2 class="text-base font-bold text-slate-900">Live Stock Location & Movement Tracker (Sedam • Kalaburagi • Godown)</h2>
               </div>
@@ -796,7 +808,7 @@
               <h3 class="text-sm font-bold text-slate-900">Farmers Master Directory</h3>
               <p class="text-xs text-slate-500">Farmers depositing produce at your APMC shop</p>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button onclick="app.clearAllFarmers()" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition flex items-center gap-1">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                 <span>Clear Farmers</span>
@@ -2096,6 +2108,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=6.0"></script>
+  <script src="script.js?v=6.1"></script>
 </body>
 </html>
