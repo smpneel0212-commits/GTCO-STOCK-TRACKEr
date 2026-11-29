@@ -38,7 +38,7 @@
 
   // Standard APMC Master Reference (available via "Load Standard Commodities")
   const STANDARD_APMC_COMMODITIES = [
-    { id: 'comm_ud', code: 'UD', prefix: 'U', name: 'Black Gram', localName: 'Urad', unitKg: 100 },
+    { id: 'comm_ud', code: 'UD', prefix: 'U', name: 'Black Gram', localName: 'Urad', unitKg: 50 },
     { id: 'comm_tr', code: 'TR', prefix: 'T', name: 'Pigeon Pea', localName: 'Toor / Tuvar', unitKg: 50 },
     { id: 'comm_ch', code: 'CH', prefix: 'C', name: 'Bengal Gram', localName: 'Chana', unitKg: 50 },
     { id: 'comm_mg', code: 'MG', prefix: 'M', name: 'Green Gram', localName: 'Moong', unitKg: 50 },
@@ -146,6 +146,18 @@
         if (!o.shopId) o.shopId = defaultShopId;
       });
 
+      // Upgrade schema < 7: set Urad (comm_ud) default bag size to 50 kg
+      if ((state.schemaVersion || 0) < 7) {
+        const ud = (state.masters.commodities || []).find(c => c.id === 'comm_ud' || c.code === 'UD');
+        if (ud && ud.unitKg === 100) ud.unitKg = 50;
+        state.inwardLots.forEach(l => {
+          if (l.status === 'Stored (Unweighed)' && l.commodityId === 'comm_ud' && l.weighUnitKg === 100) {
+            l.weighUnitKg = 50;
+          }
+        });
+        state.schemaVersion = 7;
+      }
+
       return state;
     }
 
@@ -155,7 +167,10 @@
         try {
           const parsed = JSON.parse(savedV6);
           if (parsed && Array.isArray(parsed.inwardLots)) {
-            return this.ensureStateDefaults(parsed);
+            const prevVer = parsed.schemaVersion || 0;
+            const ready = this.ensureStateDefaults(parsed);
+            if (prevVer < 7) localStorage.setItem(STORAGE_KEY, JSON.stringify(ready));
+            return ready;
           }
         } catch (e) {
           console.error('Failed to parse v6 storage', e);
@@ -196,7 +211,7 @@
       }
 
       const freshState = this.ensureStateDefaults({
-        schemaVersion: 6,
+        schemaVersion: 7,
         inwardLots: [],
         outwardDispatches: [],
         stockTransfers: [],
@@ -561,8 +576,11 @@
 
     populateDefaultAPMCCommodities() {
       STANDARD_APMC_COMMODITIES.forEach(c => {
-        if (!this.state.masters.commodities.some(item => item.code === c.code)) {
+        const existing = this.state.masters.commodities.find(item => item.code === c.code);
+        if (!existing) {
           this.state.masters.commodities.push({ ...c });
+        } else if (c.code === 'UD' && existing.unitKg === 100) {
+          existing.unitKg = 50;
         }
       });
       this.saveState();
@@ -794,13 +812,13 @@
       return `TRN-${year}-${(maxSeq + 1).toString().padStart(4, '0')}`;
     }
 
-    getNextSplitLotId(baseLotId, items, fieldName) {
-      const cleanBase = baseLotId.replace(/-T\d+$/, '');
+    getNextSplitLotId(baseLotId, items, fieldName, tag = 'T') {
+      const cleanBase = baseLotId.replace(/-(?:T|S)\d+$/, '');
       let n = 1;
-      while (items.some(item => item[fieldName] === `${cleanBase}-T${n}`)) {
+      while (items.some(item => item[fieldName] === `${cleanBase}-${tag}${n}`)) {
         n++;
       }
-      return `${cleanBase}-T${n}`;
+      return `${cleanBase}-${tag}${n}`;
     }
 
     getShop(shopId) {
@@ -1241,7 +1259,7 @@
     }
 
     // -------------------------------------------------------------
-    // SELLING WORKFLOW (FARMER WEIGHED LOTS & SHOP 50KG LOTS)
+    // SELLING WORKFLOW (FULL OR PARTIAL BAGS FOR FARMER & SHOP LOTS)
     // -------------------------------------------------------------
     openSellModal(targetType, targetId) {
       this.populateBuyerDropdown('sell-buyer');
@@ -1251,7 +1269,7 @@
       let displayLot = '';
       let displayOwner = '';
       let commodityId = '';
-      let bags = 0;
+      let availBags = 0;
       let unitKg = 50;
       let existingBuyerId = '';
       let existingBill = '';
@@ -1263,12 +1281,15 @@
         const lot = this.state.inwardLots.find(l => l.lotId === targetId);
         if (!lot) return;
         const owner = this.getOwnerDisplay(lot);
+        const commObj = this.state.masters.commodities.find(c => c.id === lot.commodityId);
         displayLot = lot.lotId;
         displayOwner = `${owner.name} • ${this.getShop(lot.currentShopId).shortName}`;
         commodityId = lot.commodityId;
-        bags = lot.weighedBags || Math.floor(lot.unweighedBags);
-        unitKg = lot.weighUnitKg || 100;
         isEdit = lot.status === 'Sold';
+        availBags = isEdit
+          ? (lot.weighedBags || Math.floor(lot.unweighedBags) || 0)
+          : this.getLotAvailableBags(lot.lotId);
+        unitKg = lot.weighUnitKg || (commObj && commObj.unitKg) || 50;
         existingBuyerId = lot.buyerId || '';
         existingBill = lot.billNumber || '';
         existingRate = lot.ratePerQtl || 7600;
@@ -1279,7 +1300,7 @@
         displayLot = shopLot.shopLotId;
         displayOwner = `SHOP OWNER (50kg Loose Conv.) • ${this.getShop(shopLot.shopId).shortName}`;
         commodityId = shopLot.commodityId;
-        bags = shopLot.bags;
+        availBags = shopLot.bags || 0;
         unitKg = shopLot.bagSizeKg || 50;
         isEdit = shopLot.status === 'Sold';
         existingBuyerId = shopLot.buyerId || '';
@@ -1288,7 +1309,13 @@
         if (shopLot.soldDateTime) existingDate = shopLot.soldDateTime.slice(0, 16);
       }
 
+      if (!isEdit && availBags <= 0) {
+        alert('No remaining bags available in stock to sell for this lot.');
+        return;
+      }
+
       const comm = this.state.masters.commodities.find(c => c.id === commodityId) || { name: 'Unknown' };
+      this.activeSellMeta = { targetType, targetId, availBags, unitKg, isEdit };
 
       document.getElementById('sell-modal-title').textContent = isEdit
         ? `Update Sale & Shop Bill (${displayLot})`
@@ -1296,7 +1323,38 @@
       document.getElementById('sell-display-lot').textContent = displayLot;
       document.getElementById('sell-display-owner').textContent = displayOwner;
       document.getElementById('sell-display-commodity').textContent = comm.name;
-      document.getElementById('sell-display-qty').textContent = `${bags} Bags (${bags * unitKg} kg)`;
+      document.getElementById('sell-display-qty').textContent = `${availBags} Bags (${availBags * unitKg} kg)`;
+
+      const bagsInput = document.getElementById('sell-bags');
+      const decBtn = document.getElementById('sell-bags-dec');
+      const incBtn = document.getElementById('sell-bags-inc');
+      const quickPicks = document.getElementById('sell-quick-picks');
+
+      if (bagsInput) {
+        bagsInput.min = 1;
+        bagsInput.max = Math.max(1, availBags);
+        bagsInput.value = availBags;
+        bagsInput.disabled = isEdit || availBags <= 1;
+      }
+      if (decBtn) decBtn.disabled = isEdit || availBags <= 1;
+      if (incBtn) incBtn.disabled = isEdit || availBags <= 1;
+
+      if (quickPicks) {
+        if (isEdit) {
+          quickPicks.innerHTML = `<span class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-600">Locked on Sold Record</span>`;
+        } else if (availBags > 1) {
+          const halfBags = Math.floor(availBags / 2);
+          const candidates = [1, 2, 3, 5, halfBags, availBags]
+            .filter((v, idx, arr) => v >= 1 && v <= availBags && arr.indexOf(v) === idx)
+            .sort((a, b) => a - b);
+          quickPicks.innerHTML = candidates.map(v => {
+            const label = v === availBags ? `All (${v})` : (v === halfBags && v !== 1 && v !== 2 && v !== 3 && v !== 5 ? `Half (${v})` : `${v}`);
+            return `<button type="button" onclick="app.setSellBags(${v})" class="px-2 py-0.5 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-600 hover:text-white text-indigo-800 text-[11px] font-bold transition">${label}</button>`;
+          }).join('');
+        } else {
+          quickPicks.innerHTML = `<span class="text-[10px] font-bold text-indigo-700">1 Bag Total</span>`;
+        }
+      }
 
       const buyerEl = document.getElementById('sell-buyer');
       if (existingBuyerId) {
@@ -1312,23 +1370,59 @@
       this.openModal('modal-sell');
     }
 
+    setSellBags(bags) {
+      const meta = this.activeSellMeta;
+      const inp = document.getElementById('sell-bags');
+      if (!inp || !meta || meta.isEdit) return;
+      const clamped = Math.max(1, Math.min(meta.availBags, parseInt(bags, 10) || 1));
+      inp.value = clamped;
+      this.updateSellAmountPreview();
+    }
+
+    adjustSellBags(delta) {
+      const inp = document.getElementById('sell-bags');
+      if (!inp || inp.disabled) return;
+      const current = parseInt(inp.value, 10) || 1;
+      this.setSellBags(current + delta);
+    }
+
     updateSellAmountPreview() {
-      const targetType = document.getElementById('sell-target-type').value;
-      const targetId = document.getElementById('sell-target-id').value;
+      const meta = this.activeSellMeta || { targetType: 'farmer', targetId: '', availBags: 0, unitKg: 50, isEdit: false };
       const rate = parseFloat(document.getElementById('sell-rate').value) || 0;
+      const bagsInput = document.getElementById('sell-bags');
 
-      let totalKg = 0;
-      if (targetType === 'farmer') {
-        const lot = this.state.inwardLots.find(l => l.lotId === targetId);
-        if (lot) totalKg = (lot.weighedBags || 0) * (lot.weighUnitKg || 100);
-      } else {
-        const sl = (this.state.shopStockLots || []).find(s => s.id === targetId);
-        if (sl) totalKg = sl.bags * (sl.bagSizeKg || 50);
-      }
+      let sellBags = meta.isEdit
+        ? meta.availBags
+        : (bagsInput ? parseInt(bagsInput.value, 10) : meta.availBags);
 
-      const payable = (totalKg * rate) / 100;
+      if (isNaN(sellBags) || sellBags < 0) sellBags = 0;
+      if (sellBags > meta.availBags) sellBags = meta.availBags;
+
+      const unitKg = meta.unitKg || 50;
+      const sellKg = sellBags * unitKg;
+      const remBags = meta.isEdit ? 0 : Math.max(0, meta.availBags - sellBags);
+      const remKg = remBags * unitKg;
+      const payable = (sellKg * rate) / 100;
+
       document.getElementById('sell-buyer-amount').value =
         `₹ ${payable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+      const remEl = document.getElementById('sell-remaining-preview');
+      if (remEl) {
+        const rightHtml = meta.isEdit
+          ? `<span class="font-bold text-slate-600">Already Sold (${sellBags} Bags)</span>`
+          : (remBags > 0
+            ? `<span class="font-bold text-amber-700">Remaining in Stock: ${remBags} Bags (${remKg} kg)</span>`
+            : `<span class="font-bold text-emerald-700">Full Lot Sale — 0 Bags left</span>`);
+        remEl.innerHTML = `<span>Selling: <strong>${sellBags}</strong> Bags (${sellKg} kg • ${(sellKg / 100).toFixed(2)} Qtl)</span>${rightHtml}`;
+      }
+
+      const btn = document.getElementById('sell-submit-btn');
+      if (btn) {
+        btn.textContent = meta.isEdit
+          ? 'Update Sale'
+          : (remBags > 0 ? `Sell ${sellBags} of ${meta.availBags} Bags` : `Confirm Full Sale (${sellBags} Bags)`);
+      }
     }
 
     handleSellSubmit(e) {
@@ -1339,119 +1433,362 @@
       const billNumber = document.getElementById('sell-bill-number').value.trim();
       const soldDateTime = document.getElementById('sell-datetime').value;
       const ratePerQtl = parseFloat(document.getElementById('sell-rate').value) || 0;
+      const bagsEl = document.getElementById('sell-bags');
 
       if (!buyerId) {
         alert('Please select which APMC buyer purchased this stock.');
         return;
       }
 
+      const buyerObj = this.state.masters.buyers.find(b => b.id === buyerId);
       let saleRecord = null;
 
       if (targetType === 'farmer') {
         const lot = this.state.inwardLots.find(l => l.lotId === targetId);
         if (!lot) return;
 
-        const unitKg = lot.weighUnitKg || 100;
-        const bags = lot.weighedBags || 0;
-        const totalBuyerPayable = (bags * unitKg * ratePerQtl) / 100;
+        const commObj = this.state.masters.commodities.find(c => c.id === lot.commodityId);
+        const unitKg = lot.weighUnitKg || (commObj && commObj.unitKg) || 50;
+        const isEdit = lot.status === 'Sold';
 
-        lot.status = 'Sold';
-        lot.buyerId = buyerId;
-        lot.billNumber = billNumber;
-        lot.ratePerQtl = ratePerQtl;
-        lot.totalBuyerPayable = totalBuyerPayable;
-        lot.soldDateTime = soldDateTime;
-        const buyerObj = this.state.masters.buyers.find(b => b.id === buyerId);
-        this.appendMovement(lot, {
-          dateTime: soldDateTime,
-          action: 'Sold to Buyer',
-          fromShopId: lot.currentShopId,
-          fromLocationId: lot.locationId,
-          toShopId: lot.currentShopId,
-          toLocationId: lot.locationId,
-          bags,
-          reason: `Sold to ${buyerObj ? buyerObj.name : 'Buyer'}${billNumber ? ` (Bill #${billNumber})` : ''}`
-        });
+        if (isEdit) {
+          const bags = lot.weighedBags || 0;
+          const totalBuyerPayable = (bags * unitKg * ratePerQtl) / 100;
+          lot.buyerId = buyerId;
+          lot.billNumber = billNumber;
+          lot.ratePerQtl = ratePerQtl;
+          lot.totalBuyerPayable = totalBuyerPayable;
+          lot.soldDateTime = soldDateTime;
 
-        // Update or insert corresponding sale record
-        const existingSale = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === lot.lotId);
-        if (existingSale) {
-          existingSale.shopId = lot.currentShopId;
-          existingSale.sourceType = lot.sourceType || 'farmer';
-          existingSale.purchaseSource = lot.purchaseSource || '';
-          existingSale.buyerId = buyerId;
-          existingSale.billNumber = billNumber;
-          existingSale.dateTime = soldDateTime;
-          existingSale.soldBags = bags;
-          existingSale.bagSizeKg = unitKg;
-          existingSale.residualLooseKg = lot.residualLooseKg || 0;
-          existingSale.ratePerQtl = ratePerQtl;
-          existingSale.totalBuyerPayable = totalBuyerPayable;
-          saleRecord = existingSale;
+          const existingSale = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === lot.lotId);
+          if (existingSale) {
+            existingSale.shopId = lot.currentShopId;
+            existingSale.sourceType = lot.sourceType || 'farmer';
+            existingSale.purchaseSource = lot.purchaseSource || '';
+            existingSale.buyerId = buyerId;
+            existingSale.billNumber = billNumber;
+            existingSale.dateTime = soldDateTime;
+            existingSale.soldBags = bags;
+            existingSale.bagSizeKg = unitKg;
+            existingSale.residualLooseKg = lot.residualLooseKg || 0;
+            existingSale.ratePerQtl = ratePerQtl;
+            existingSale.totalBuyerPayable = totalBuyerPayable;
+            saleRecord = existingSale;
+          }
         } else {
-          saleRecord = {
-            id: this.generateId('sale'),
-            ownerType: 'farmer',
-            shopId: lot.currentShopId,
-            sourceType: lot.sourceType || 'farmer',
-            purchaseSource: lot.purchaseSource || '',
-            lotId: lot.lotId,
-            farmerId: lot.farmerId || '',
-            commodityId: lot.commodityId,
-            buyerId,
-            billNumber,
-            dateTime: soldDateTime,
-            soldBags: bags,
-            bagSizeKg: unitKg,
-            residualLooseKg: lot.residualLooseKg || 0,
-            ratePerQtl,
-            totalBuyerPayable
-          };
-          this.state.sales.unshift(saleRecord);
+          const availBags = this.getLotAvailableBags(lot.lotId);
+          const sellBags = bagsEl ? parseInt(bagsEl.value, 10) : availBags;
+          if (isNaN(sellBags) || sellBags < 1 || sellBags > availBags) {
+            alert(`Please enter between 1 and ${availBags} bags to sell.`);
+            return;
+          }
+
+          const totalBuyerPayable = (sellBags * unitKg * ratePerQtl) / 100;
+          const isPartialSplit = sellBags < availBags;
+
+          if (isPartialSplit) {
+            const soldLotId = this.getNextSplitLotId(lot.lotId, this.state.inwardLots, 'lotId', 'S');
+            const origRaw = lot.unweighedBags || availBags;
+            const origWeighed = lot.weighedBags || availBags;
+            const rawMoved = Math.min(origRaw, Math.max(sellBags, Math.round((sellBags / Math.max(1, origWeighed)) * origRaw * 10) / 10));
+
+            const soldChildLot = {
+              lotId: soldLotId,
+              parentLotId: lot.lotId,
+              originShopId: lot.originShopId || lot.currentShopId,
+              currentShopId: lot.currentShopId,
+              sourceType: lot.sourceType || 'farmer',
+              farmerId: lot.farmerId || '',
+              purchaseSource: lot.purchaseSource || '',
+              purchaseRatePerQtl: lot.purchaseRatePerQtl || 0,
+              commodityId: lot.commodityId,
+              unweighedBags: rawMoved,
+              arrivalDateTime: lot.arrivalDateTime,
+              locationId: lot.locationId,
+              status: 'Sold',
+              weighedBags: sellBags,
+              weighUnitKg: unitKg,
+              residualLooseKg: 0,
+              weighedDateTime: lot.weighedDateTime,
+              buyerId,
+              billNumber,
+              ratePerQtl,
+              totalBuyerPayable,
+              soldDateTime,
+              movementHistory: JSON.parse(JSON.stringify(lot.movementHistory || []))
+            };
+
+            lot.weighedBags = Math.max(0, origWeighed - sellBags);
+            lot.unweighedBags = Math.max(lot.weighedBags, Math.round((origRaw - rawMoved) * 10) / 10);
+
+            this.appendMovement(lot, {
+              dateTime: soldDateTime,
+              action: `Partial Sale (${sellBags} Bags -> ${soldLotId})`,
+              fromShopId: lot.currentShopId,
+              fromLocationId: lot.locationId,
+              toShopId: lot.currentShopId,
+              toLocationId: lot.locationId,
+              bags: sellBags,
+              refId: soldLotId,
+              reason: `Sold ${sellBags} bags to ${buyerObj ? buyerObj.name : 'Buyer'}; ${lot.weighedBags} bags kept in stock`
+            });
+            this.appendMovement(soldChildLot, {
+              dateTime: soldDateTime,
+              action: 'Sold to Buyer (Partial Lot)',
+              fromShopId: lot.currentShopId,
+              fromLocationId: lot.locationId,
+              toShopId: lot.currentShopId,
+              toLocationId: lot.locationId,
+              bags: sellBags,
+              refId: soldLotId,
+              reason: `Sold ${sellBags} of ${availBags} bags from ${lot.lotId} to ${buyerObj ? buyerObj.name : 'Buyer'}${billNumber ? ` (Bill #${billNumber})` : ''}`
+            });
+
+            this.state.inwardLots.unshift(soldChildLot);
+
+            saleRecord = {
+              id: this.generateId('sale'),
+              ownerType: 'farmer',
+              shopId: lot.currentShopId,
+              sourceType: lot.sourceType || 'farmer',
+              purchaseSource: lot.purchaseSource || '',
+              lotId: soldLotId,
+              parentLotId: lot.lotId,
+              isSplitSale: true,
+              farmerId: lot.farmerId || '',
+              commodityId: lot.commodityId,
+              buyerId,
+              billNumber,
+              dateTime: soldDateTime,
+              soldBags: sellBags,
+              bagSizeKg: unitKg,
+              residualLooseKg: 0,
+              ratePerQtl,
+              totalBuyerPayable
+            };
+            this.state.sales.unshift(saleRecord);
+          } else {
+            lot.status = 'Sold';
+            lot.buyerId = buyerId;
+            lot.billNumber = billNumber;
+            lot.ratePerQtl = ratePerQtl;
+            lot.totalBuyerPayable = totalBuyerPayable;
+            lot.soldDateTime = soldDateTime;
+            this.appendMovement(lot, {
+              dateTime: soldDateTime,
+              action: 'Sold to Buyer',
+              fromShopId: lot.currentShopId,
+              fromLocationId: lot.locationId,
+              toShopId: lot.currentShopId,
+              toLocationId: lot.locationId,
+              bags: sellBags,
+              reason: `Sold to ${buyerObj ? buyerObj.name : 'Buyer'}${billNumber ? ` (Bill #${billNumber})` : ''}`
+            });
+
+            const existingSale = this.state.sales.find(s => s.ownerType === 'farmer' && s.lotId === lot.lotId);
+            if (existingSale) {
+              existingSale.shopId = lot.currentShopId;
+              existingSale.sourceType = lot.sourceType || 'farmer';
+              existingSale.purchaseSource = lot.purchaseSource || '';
+              existingSale.buyerId = buyerId;
+              existingSale.billNumber = billNumber;
+              existingSale.dateTime = soldDateTime;
+              existingSale.soldBags = sellBags;
+              existingSale.bagSizeKg = unitKg;
+              existingSale.residualLooseKg = lot.residualLooseKg || 0;
+              existingSale.ratePerQtl = ratePerQtl;
+              existingSale.totalBuyerPayable = totalBuyerPayable;
+              saleRecord = existingSale;
+            } else {
+              saleRecord = {
+                id: this.generateId('sale'),
+                ownerType: 'farmer',
+                shopId: lot.currentShopId,
+                sourceType: lot.sourceType || 'farmer',
+                purchaseSource: lot.purchaseSource || '',
+                lotId: lot.lotId,
+                farmerId: lot.farmerId || '',
+                commodityId: lot.commodityId,
+                buyerId,
+                billNumber,
+                dateTime: soldDateTime,
+                soldBags: sellBags,
+                bagSizeKg: unitKg,
+                residualLooseKg: lot.residualLooseKg || 0,
+                ratePerQtl,
+                totalBuyerPayable
+              };
+              this.state.sales.unshift(saleRecord);
+            }
+          }
         }
       } else {
         const shopLot = (this.state.shopStockLots || []).find(sl => sl.id === targetId);
         if (!shopLot) return;
 
         const unitKg = shopLot.bagSizeKg || 50;
-        const bags = shopLot.bags;
-        const totalBuyerPayable = (bags * unitKg * ratePerQtl) / 100;
+        const isEdit = shopLot.status === 'Sold';
 
-        shopLot.status = 'Sold';
-        shopLot.buyerId = buyerId;
-        shopLot.billNumber = billNumber;
-        shopLot.ratePerQtl = ratePerQtl;
-        shopLot.totalBuyerPayable = totalBuyerPayable;
-        shopLot.soldDateTime = soldDateTime;
+        if (isEdit) {
+          const bags = shopLot.bags;
+          const totalBuyerPayable = (bags * unitKg * ratePerQtl) / 100;
+          shopLot.buyerId = buyerId;
+          shopLot.billNumber = billNumber;
+          shopLot.ratePerQtl = ratePerQtl;
+          shopLot.totalBuyerPayable = totalBuyerPayable;
+          shopLot.soldDateTime = soldDateTime;
 
-        const existingSale = this.state.sales.find(s => s.ownerType === 'shop' && s.shopLotRefId === shopLot.id);
-        if (existingSale) {
-          existingSale.shopId = shopLot.shopId;
-          existingSale.buyerId = buyerId;
-          existingSale.billNumber = billNumber;
-          existingSale.dateTime = soldDateTime;
-          existingSale.ratePerQtl = ratePerQtl;
-          existingSale.totalBuyerPayable = totalBuyerPayable;
-          saleRecord = existingSale;
+          const existingSale = this.state.sales.find(s => s.ownerType === 'shop' && s.shopLotRefId === shopLot.id);
+          if (existingSale) {
+            existingSale.shopId = shopLot.shopId;
+            existingSale.buyerId = buyerId;
+            existingSale.billNumber = billNumber;
+            existingSale.dateTime = soldDateTime;
+            existingSale.ratePerQtl = ratePerQtl;
+            existingSale.totalBuyerPayable = totalBuyerPayable;
+            saleRecord = existingSale;
+          }
         } else {
-          saleRecord = {
-            id: this.generateId('sale_shop'),
-            ownerType: 'shop',
-            shopId: shopLot.shopId,
-            shopLotRefId: shopLot.id,
-            lotId: shopLot.shopLotId,
-            farmerId: '',
-            commodityId: shopLot.commodityId,
-            buyerId,
-            billNumber,
-            dateTime: soldDateTime,
-            soldBags: bags,
-            bagSizeKg: unitKg,
-            residualLooseKg: 0,
-            ratePerQtl,
-            totalBuyerPayable
-          };
-          this.state.sales.unshift(saleRecord);
+          const availBags = shopLot.bags || 0;
+          const sellBags = bagsEl ? parseInt(bagsEl.value, 10) : availBags;
+          if (isNaN(sellBags) || sellBags < 1 || sellBags > availBags) {
+            alert(`Please enter between 1 and ${availBags} bags to sell.`);
+            return;
+          }
+
+          const totalBuyerPayable = (sellBags * unitKg * ratePerQtl) / 100;
+          const isPartialSplit = sellBags < availBags;
+
+          if (isPartialSplit) {
+            const soldShopLotCode = this.getNextSplitLotId(shopLot.shopLotId, this.state.shopStockLots, 'shopLotId', 'S');
+            const soldKg = Math.round(sellBags * unitKg * 100) / 100;
+            const remBags = availBags - sellBags;
+            const remKg = Math.round(remBags * unitKg * 100) / 100;
+
+            const soldChildShopLot = {
+              id: this.generateId('shoplot'),
+              shopLotId: soldShopLotCode,
+              parentShopLotId: shopLot.shopLotId,
+              dateTime: shopLot.dateTime,
+              shopId: shopLot.shopId,
+              originShopId: shopLot.originShopId || shopLot.shopId,
+              locationId: shopLot.locationId,
+              commodityId: shopLot.commodityId,
+              bags: sellBags,
+              bagSizeKg: unitKg,
+              totalKg: soldKg,
+              status: 'Sold',
+              buyerId,
+              billNumber,
+              ratePerQtl,
+              totalBuyerPayable,
+              soldDateTime,
+              movementHistory: JSON.parse(JSON.stringify(shopLot.movementHistory || []))
+            };
+
+            shopLot.bags = remBags;
+            shopLot.totalKg = remKg;
+
+            // Keep looseConversions split proportionally so pool accounting & deletion stay exact
+            const origConv = (this.state.looseConversions || []).find(c => c.shopLotId === shopLot.shopLotId);
+            if (origConv) {
+              origConv.bagsConverted = remBags;
+              origConv.kgUsed = remKg;
+              this.state.looseConversions.unshift({
+                id: this.generateId('conv'),
+                dateTime: origConv.dateTime,
+                commodityId: shopLot.commodityId,
+                shopId: shopLot.shopId,
+                bagsConverted: sellBags,
+                bagSizeKg: unitKg,
+                kgUsed: soldKg,
+                shopLotId: soldShopLotCode
+              });
+            }
+
+            this.appendMovement(shopLot, {
+              dateTime: soldDateTime,
+              action: `Partial Sale (${sellBags} Bags -> ${soldShopLotCode})`,
+              fromShopId: shopLot.shopId,
+              fromLocationId: shopLot.locationId,
+              toShopId: shopLot.shopId,
+              toLocationId: shopLot.locationId,
+              bags: sellBags,
+              refId: soldShopLotCode,
+              reason: `Sold ${sellBags} bags; ${remBags} bags kept in stock`
+            });
+            this.appendMovement(soldChildShopLot, {
+              dateTime: soldDateTime,
+              action: 'Sold to Buyer (Partial Batch)',
+              fromShopId: shopLot.shopId,
+              fromLocationId: shopLot.locationId,
+              toShopId: shopLot.shopId,
+              toLocationId: shopLot.locationId,
+              bags: sellBags,
+              refId: soldShopLotCode,
+              reason: `Sold ${sellBags} of ${availBags} bags to ${buyerObj ? buyerObj.name : 'Buyer'}`
+            });
+
+            this.state.shopStockLots.unshift(soldChildShopLot);
+
+            saleRecord = {
+              id: this.generateId('sale_shop'),
+              ownerType: 'shop',
+              shopId: shopLot.shopId,
+              shopLotRefId: soldChildShopLot.id,
+              lotId: soldShopLotCode,
+              parentLotId: shopLot.shopLotId,
+              isSplitSale: true,
+              farmerId: '',
+              commodityId: shopLot.commodityId,
+              buyerId,
+              billNumber,
+              dateTime: soldDateTime,
+              soldBags: sellBags,
+              bagSizeKg: unitKg,
+              residualLooseKg: 0,
+              ratePerQtl,
+              totalBuyerPayable
+            };
+            this.state.sales.unshift(saleRecord);
+          } else {
+            shopLot.status = 'Sold';
+            shopLot.buyerId = buyerId;
+            shopLot.billNumber = billNumber;
+            shopLot.ratePerQtl = ratePerQtl;
+            shopLot.totalBuyerPayable = totalBuyerPayable;
+            shopLot.soldDateTime = soldDateTime;
+
+            const existingSale = this.state.sales.find(s => s.ownerType === 'shop' && s.shopLotRefId === shopLot.id);
+            if (existingSale) {
+              existingSale.shopId = shopLot.shopId;
+              existingSale.buyerId = buyerId;
+              existingSale.billNumber = billNumber;
+              existingSale.dateTime = soldDateTime;
+              existingSale.ratePerQtl = ratePerQtl;
+              existingSale.totalBuyerPayable = totalBuyerPayable;
+              saleRecord = existingSale;
+            } else {
+              saleRecord = {
+                id: this.generateId('sale_shop'),
+                ownerType: 'shop',
+                shopId: shopLot.shopId,
+                shopLotRefId: shopLot.id,
+                lotId: shopLot.shopLotId,
+                farmerId: '',
+                commodityId: shopLot.commodityId,
+                buyerId,
+                billNumber,
+                dateTime: soldDateTime,
+                soldBags: sellBags,
+                bagSizeKg: unitKg,
+                residualLooseKg: 0,
+                ratePerQtl,
+                totalBuyerPayable
+              };
+              this.state.sales.unshift(saleRecord);
+            }
+          }
         }
       }
 
@@ -3053,8 +3390,8 @@
       const owner = this.getOwnerDisplay(sale);
       const shop = this.getShop(sale.shopId);
       const buyer = this.state.masters.buyers.find(b => b.id === sale.buyerId) || { name: 'Not Assigned' };
-      const comm = this.state.masters.commodities.find(c => c.id === sale.commodityId) || { name: 'Unknown', unitKg: 100 };
-      const unitKg = sale.bagSizeKg || comm.unitKg || 100;
+      const comm = this.state.masters.commodities.find(c => c.id === sale.commodityId) || { name: 'Unknown', unitKg: 50 };
+      const unitKg = sale.bagSizeKg || comm.unitKg || 50;
       const wholeKg = sale.soldBags * unitKg;
       const looseKg = sale.residualLooseKg || 0;
       const totalKg = wholeKg + looseKg;
@@ -3288,11 +3625,11 @@
       const allStats = calcBagsForShop('');
       const shops = this.state.masters.shops || [];
 
-      const renderPill = (id, title, subtitle, stats, colorDot) => {
+      const renderPill = (id, title, subtitle, stats, colorDot, accentCls) => {
         const isActive = (this.filters.shopId || '') === id;
         return `
           <button type="button" onclick="app.selectShopFilter('${id}')" id="shop-pill-${id || 'all'}"
-            class="shop-pill text-left p-3.5 rounded-2xl border bg-white ${isActive ? 'active border-brand-600 ring-2 ring-brand-500/20' : 'border-slate-200 hover:border-slate-300'} flex items-center justify-between gap-2">
+            class="shop-pill text-left p-3.5 rounded-2xl border border-l-4 ${accentCls} bg-white ${isActive ? 'active border-brand-600 ring-2 ring-brand-500/20' : 'border-slate-200 hover:border-slate-300'} flex items-center justify-between gap-2 min-w-0">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full ${colorDot} flex-shrink-0"></span>
@@ -3308,12 +3645,13 @@
         `;
       };
 
-      let html = renderPill('', 'All Shops & Godown', 'Combined live view (Both Shops)', allStats, 'bg-slate-700');
+      let html = renderPill('', 'All Shops & Godown', 'Combined live view (Both Shops)', allStats, 'bg-slate-700', 'border-l-slate-600');
       shops.forEach(s => {
-        const dot = s.id === 'shop_pc' || /kalaburagi|gulbarga/i.test(s.city)
-          ? 'bg-indigo-600'
-          : (s.type === 'Godown' || s.type === 'Warehouse' ? 'bg-amber-500' : 'bg-emerald-600');
-        html += renderPill(s.id, s.name, s.city, calcBagsForShop(s.id), dot);
+        const isKal = s.id === 'shop_pc' || /kalaburagi|gulbarga/i.test(s.city);
+        const isGd = s.type === 'Godown' || s.type === 'Warehouse';
+        const dot = isKal ? 'bg-indigo-600' : (isGd ? 'bg-amber-500' : 'bg-emerald-600');
+        const accent = isKal ? 'border-l-indigo-500' : (isGd ? 'border-l-amber-500' : 'border-l-emerald-600');
+        html += renderPill(s.id, s.name, s.city, calcBagsForShop(s.id), dot, accent);
       });
 
       container.innerHTML = html;
@@ -3409,13 +3747,13 @@
 
       tbody.innerHTML = filtered.map(lot => {
         const owner = this.getOwnerDisplay(lot);
-        const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown', localName: '', unitKg: 100 };
+        const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown', localName: '', unitKg: 50 };
         const loc = this.state.masters.locations.find(l => l.id === lot.locationId) || { name: 'Shop Floor' };
         const buyer = lot.buyerId ? (this.state.masters.buyers.find(b => b.id === lot.buyerId) || { name: 'Unknown Buyer' }) : null;
 
         const outwardBags = this.getLotOutwardBags(lot.lotId);
         const inStockBags = this.getLotAvailableBags(lot.lotId);
-        const unitKg = lot.weighUnitKg || comm.unitKg || 100;
+        const unitKg = lot.weighUnitKg || comm.unitKg || 50;
         const moveCount = (lot.movementHistory || []).length;
 
         // Current Shop & Location + Trail button
@@ -3968,8 +4306,8 @@
         const isShop = s.ownerType === 'shop';
         const owner = this.getOwnerDisplay(s);
         const buyer = this.state.masters.buyers.find(b => b.id === s.buyerId) || { name: 'Unknown' };
-        const comm = this.state.masters.commodities.find(c => c.id === s.commodityId) || { name: 'Unknown', unitKg: 100 };
-        const unitKg = s.bagSizeKg || comm.unitKg || 100;
+        const comm = this.state.masters.commodities.find(c => c.id === s.commodityId) || { name: 'Unknown', unitKg: 50 };
+        const unitKg = s.bagSizeKg || comm.unitKg || 50;
         const wholeKg = s.soldBags * unitKg;
 
         const editAction = isShop
@@ -4164,7 +4502,7 @@
           'Status': l.status,
           'Weighed (Not Sold) Bags': l.status === 'Weighed (Not Sold)' ? l.weighedBags : 0,
           'Sold Bags': l.status === 'Sold' ? l.weighedBags : 0,
-          'Bag Unit (kg)': l.weighUnitKg || comm.unitKg || 100,
+          'Bag Unit (kg)': l.weighUnitKg || comm.unitKg || 50,
           'Residual Loose (kg -> Shop Owner)': l.residualLooseKg || 0,
           'Sold To (Buyer)': buyer.name,
           'Shop Bill No.': l.billNumber || '',
@@ -4250,8 +4588,8 @@
           'Seller / Owner': owner.name,
           'Commodity': comm.name,
           'Sold Bags': s.soldBags,
-          'Bag Size (kg)': s.bagSizeKg || 100,
-          'Total Weight (kg)': s.soldBags * (s.bagSizeKg || 100),
+          'Bag Size (kg)': s.bagSizeKg || 50,
+          'Total Weight (kg)': s.soldBags * (s.bagSizeKg || 50),
           'Rate / Quintal': s.ratePerQtl,
           'Buyer Payable ₹': s.totalBuyerPayable
         };

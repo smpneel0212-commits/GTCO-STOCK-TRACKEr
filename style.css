@@ -1,63 +1,157 @@
-/* GTCO Stock Tracker - Custom Stylesheet */
+/* GTCO Stock Tracker - Executive Styling & Polished UI */
 
-.nav-tab.active {
+:root {
+  --brand-emerald: #15803d;
+  --brand-teal: #0f766e;
+}
+
+/* Crisp tabular digits for weights, bags, bills, and currency */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Primary Navigation Tabs */
+.nav-tab {
+  color: #475569;
+  border: 1px solid transparent;
+}
+.nav-tab:hover {
   background-color: #ffffff;
+  color: #0f172a;
+}
+.nav-tab.active {
+  background: linear-gradient(180deg, #ffffff 0%, #f0fdf4 100%);
   color: #15803d;
-  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  border-color: #bbf7d0;
+  box-shadow: 0 2px 6px -1px rgb(21 128 61 / 0.12), 0 1px 2px -1px rgb(0 0 0 / 0.06);
 }
 
 .mob-nav-tab.active {
   color: #15803d;
+  background-color: #f0fdf4;
   border-top: 2px solid #15803d;
 }
 
 .view-panel {
   display: none;
+  animation: panelFade 0.18s ease-out;
 }
 
 .view-panel.active {
   display: block;
 }
 
+@keyframes panelFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.master-subtab {
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  color: #475569;
+}
 .master-subtab.active {
-  background-color: #15803d;
+  background: linear-gradient(135deg, #15803d 0%, #059669 100%);
+  border-color: #15803d;
   color: #ffffff;
+  box-shadow: 0 2px 6px -1px rgba(21, 128, 61, 0.25);
 }
 
 .app-modal.show {
   display: flex !important;
+  animation: modalFadeIn 0.16s ease-out;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.app-modal.show > div {
+  animation: modalSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .shop-pill {
-  transition: all 0.15s ease;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.shop-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -4px rgba(15, 23, 42, 0.08);
+}
+.shop-pill.active {
+  border-color: #16a34a;
+  background: linear-gradient(135deg, #f0fdf4 0%, #ffffff 70%);
+  box-shadow: 0 6px 16px -4px rgba(21, 128, 61, 0.18);
 }
 
-.shop-pill.active {
-  border-color: #15803d;
-  background-color: #f0fdf4;
-  box-shadow: 0 2px 6px -1px rgba(21, 128, 61, 0.16);
+.kpi-card {
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 20px -6px rgba(15, 23, 42, 0.09);
 }
 
 .lot-badge {
   font-family: 'JetBrains Mono', monospace;
   font-weight: 700;
-  background-color: #f1f5f9;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
   border: 1px solid #cbd5e1;
-  padding: 0.15rem 0.5rem;
-  border-radius: 0.375rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 0.45rem;
   color: #0f172a;
   display: inline-block;
+  box-shadow: 0 1px 1px rgba(15, 23, 42, 0.04);
 }
 
 .shop-lot-badge {
   font-family: 'JetBrains Mono', monospace;
   font-weight: 700;
-  background-color: #fef3c7;
-  border: 1px solid #fcd34d;
-  padding: 0.15rem 0.5rem;
-  border-radius: 0.375rem;
+  background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1px solid #f59e0b;
+  padding: 0.15rem 0.55rem;
+  border-radius: 0.45rem;
   color: #92400e;
   display: inline-block;
+  box-shadow: 0 1px 1px rgba(146, 64, 14, 0.06);
 }
 
 .loose-badge {
@@ -65,8 +159,8 @@
   color: #991b1b;
   font-weight: 700;
   border: 1px solid #fecaca;
-  padding: 0.15rem 0.45rem;
-  border-radius: 0.375rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.45rem;
   display: inline-block;
 }
 
@@ -76,8 +170,8 @@
   font-weight: 600;
   border: 1px dashed #94a3b8;
   background-color: #f8fafc;
-  border-radius: 0.375rem;
-  padding: 0.2rem 0.45rem;
+  border-radius: 0.45rem;
+  padding: 0.22rem 0.5rem;
   width: 115px;
   color: #0f172a;
   transition: all 0.15s ease;
@@ -88,7 +182,7 @@
   border-style: solid;
   border-color: #15803d;
   background-color: #ffffff;
-  box-shadow: 0 0 0 2px rgba(21, 128, 61, 0.15);
+  box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.16);
 }
 
 @media print {
