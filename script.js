@@ -22,6 +22,8 @@
   const LEGACY_STORAGE_KEY_V5 = 'gtco_stock_tracker_v5';
   const LEGACY_STORAGE_KEY_V4 = 'gtco_stock_tracker_v4';
   const LEGACY_STORAGE_KEY_V3 = 'gtco_stock_tracker_v3';
+  const APMC_BILLS_URL = 'https://smpneel0212-commits.github.io/APMC-BILLS/';
+  const PENDING_BILL_HANDOFF_KEY = 'gtco_pending_bill_handoff_v1';
 
   const STANDARD_ESTABLISHMENTS = [
     { id: 'shop_mc', name: 'MC Patil Traders', city: 'Sedam APMC Yard', shortName: 'MC Patil (Sedam)', type: 'Shop' },
@@ -1254,8 +1256,119 @@
       this.renderAll();
 
       if (sellImmediately) {
-        this.openSellModal('farmer', lot.lotId);
+        this.redirectToBillingPortal('farmer', lot.lotId);
       }
+    }
+
+    formatCommodityForBilling(comm) {
+      if (!comm) return 'Unknown Commodity';
+      const id = String(comm.id || '').toLowerCase();
+      const combined = `${comm.name || ''} ${comm.localName || ''}`;
+      if (id === 'comm_tr' || /pigeon\s*pea|toor|tuvar|\btur\b/i.test(combined)) return 'Tur (Pigeon Pea)';
+      if (id === 'comm_mg' || /green\s*gram|moong/i.test(combined)) return 'Moong';
+      if (id === 'comm_ud' || /black\s*gram|urad/i.test(combined)) return 'Urad';
+      if (id === 'comm_ch' || /bengal\s*gram|chana/i.test(combined)) return 'Chana (Bengal Gram)';
+      if (/soyabean|soybean/i.test(combined)) return 'Soyabean';
+      if (comm.localName && comm.name && comm.localName.toLowerCase() !== comm.name.toLowerCase()) {
+        return `${comm.localName} (${comm.name})`;
+      }
+      return comm.name || comm.localName || 'Unknown Commodity';
+    }
+
+    redirectToBillingPortal(targetType, targetId) {
+      this.saveState();
+
+      let payload = null;
+      if (targetType === 'farmer') {
+        const lot = this.state.inwardLots.find(l => l.lotId === targetId);
+        if (!lot) return;
+        const commObj = this.state.masters.commodities.find(c => c.id === lot.commodityId);
+        const unitKg = lot.weighUnitKg || (commObj && commObj.unitKg) || 50;
+        const availBags = this.getLotAvailableBags(lot.lotId);
+        const bags = availBags > 0 ? availBags : (lot.weighedBags || lot.unweighedBags || 0);
+        const netQtyQntl = Math.round(((bags * unitKg) / 100) * 1000) / 1000;
+        const shopId = lot.currentShopId || lot.shopId || 'shop_mc';
+        const originShop = lot.originShopId || shopId;
+        const firmId = (shopId === 'shop_pc' || (shopId === 'shop_gd' && originShop === 'shop_pc')) ? 'firm2' : 'firm1';
+        const sourceType = lot.sourceType || (lot.farmerId ? 'farmer' : 'market');
+        const owner = this.getOwnerDisplay(lot);
+        const farmerName = sourceType === 'market'
+          ? (lot.purchaseSource ? `Market: ${lot.purchaseSource}` : 'Own Market Purchase')
+          : owner.name;
+
+        payload = {
+          from: 'gtco',
+          targetType: 'farmer',
+          targetId: lot.lotId,
+          lotId: lot.lotId,
+          shopId,
+          firmId,
+          sourceType,
+          billType: sourceType === 'farmer' ? 'unpaid' : 'tax_paid',
+          farmer: farmerName,
+          commodity: this.formatCommodityForBilling(commObj),
+          bags: String(bags),
+          netQty: String(netQtyQntl),
+          unitKg: String(unitKg),
+          createdAt: new Date().toISOString()
+        };
+      } else {
+        const sl = (this.state.shopStockLots || []).find(s => s.id === targetId);
+        if (!sl) return;
+        const commObj = this.state.masters.commodities.find(c => c.id === sl.commodityId);
+        const unitKg = sl.bagSizeKg || (commObj && commObj.unitKg) || 50;
+        const bags = sl.bags || 0;
+        const totalKg = (sl.totalKg && sl.totalKg > 0) ? sl.totalKg : (bags * unitKg);
+        const netQtyQntl = Math.round((totalKg / 100) * 1000) / 1000;
+        const shopId = sl.shopId || 'shop_mc';
+        const firmId = shopId === 'shop_pc' ? 'firm2' : 'firm1';
+
+        payload = {
+          from: 'gtco',
+          targetType: 'shop',
+          targetId: sl.id,
+          lotId: sl.shopLotId,
+          shopId,
+          firmId,
+          sourceType: 'shop',
+          billType: 'tax_paid',
+          farmer: 'SHOP OWNER (50kg Conv.)',
+          commodity: this.formatCommodityForBilling(commObj),
+          bags: String(bags),
+          netQty: String(netQtyQntl),
+          unitKg: String(unitKg),
+          createdAt: new Date().toISOString()
+        };
+      }
+
+      if (!payload) return;
+
+      try {
+        localStorage.setItem(PENDING_BILL_HANDOFF_KEY, JSON.stringify(payload));
+      } catch (err) {
+        console.warn('Could not save pending bill handoff', err);
+      }
+
+      const params = new URLSearchParams({
+        from: 'gtco',
+        targetType: payload.targetType,
+        targetId: String(payload.targetId),
+        lotId: String(payload.lotId),
+        shopId: String(payload.shopId),
+        firmId: payload.firmId,
+        sourceType: payload.sourceType,
+        billType: payload.billType,
+        farmer: payload.farmer,
+        commodity: payload.commodity,
+        bags: payload.bags,
+        netQty: payload.netQty,
+        unitKg: payload.unitKg
+      });
+
+      const baseUrl = (typeof window !== 'undefined' && window.GTCO_BILLS_BASE_URL)
+        ? window.GTCO_BILLS_BASE_URL
+        : APMC_BILLS_URL;
+      window.location.href = `${baseUrl}?${params.toString()}`;
     }
 
     // -------------------------------------------------------------
@@ -3825,7 +3938,7 @@
           `;
         } else if (lot.status === 'Weighed (Not Sold)') {
           actionHtml += `
-            <button onclick="app.openSellModal('farmer', '${lot.lotId}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+            <button onclick="app.redirectToBillingPortal('farmer', '${lot.lotId}')" title="Sell &amp; Open APMC Billing Portal" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
               <i data-lucide="indian-rupee" class="w-3 h-3"></i> Sell
             </button>
           `;
@@ -3919,7 +4032,7 @@
                 <button onclick="app.openTransferModal('lot', '${lot.lotId}')" title="Transfer Between Shops / Godown" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition">
                   <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i> Move
                 </button>
-                <button onclick="app.openSellModal('farmer', '${lot.lotId}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                <button onclick="app.redirectToBillingPortal('farmer', '${lot.lotId}')" title="Sell &amp; Open APMC Billing Portal" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
                   <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> Sell
                 </button>
                 <button onclick="app.openEditLotModal('${lot.lotId}')" title="Edit All Columns" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
@@ -4076,7 +4189,7 @@
             ? `<button onclick="app.openTransferModal('shop', '${sl.id}')" title="Transfer 50kg Batch" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition">
                 <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
               </button>
-              <button onclick="app.openSellModal('shop', '${sl.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+              <button onclick="app.redirectToBillingPortal('shop', '${sl.id}')" title="Sell &amp; Open APMC Billing Portal" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
                 <i data-lucide="indian-rupee" class="w-3 h-3"></i> Sell
               </button> `
             : '') +
