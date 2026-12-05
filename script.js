@@ -894,6 +894,19 @@
       });
     }
 
+    calcNetKg(bags, unitKg = 50) {
+      const b = parseFloat(bags) || 0;
+      const u = parseFloat(unitKg) || 50;
+      return Math.round(b * u * 100) / 100;
+    }
+
+    formatBagNetDesc(unitKg) {
+      const u = parseFloat(unitKg) || 50;
+      if (u === 49) return '50kg @ 49kg net';
+      if (u === 48.5) return '50kg @ 48.5kg net';
+      return `${u}kg`;
+    }
+
     getLotOutwardBags(lotId) {
       return (this.state.outwardDispatches || [])
         .filter(o => o.lotId === lotId)
@@ -909,9 +922,10 @@
       return Math.max(0, baseBags - this.getLotOutwardBags(lotId));
     }
 
-    // Shop Owner Loose Stock Summary per Commodity (in kgs -> 50 kg bags)
+    // Shop Owner Loose Stock Summary per Commodity (in kgs -> 50 kg bags at 49/48.5/50 kg net)
     getLoosePoolByCommodity() {
       const pool = {};
+      const prefs = this.looseConvUnitPrefs || {};
 
       // Sum residual loose from all weighed/sold farmer lots (credited to Shop Owner)
       this.state.inwardLots.forEach(lot => {
@@ -932,14 +946,26 @@
       });
 
       Object.values(pool).forEach(entry => {
+        const targetUnitKg = parseFloat(prefs[entry.commodityId]) || 49;
         entry.totalCollectedKg = Math.round(entry.totalCollectedKg * 100) / 100;
         entry.totalConvertedKg = Math.round(entry.totalConvertedKg * 100) / 100;
         entry.availableKg = Math.max(0, Math.round((entry.totalCollectedKg - entry.totalConvertedKg) * 100) / 100);
-        entry.convertible50KgBags = Math.floor(entry.availableKg / 50);
-        entry.remainingAfterConvKg = Math.round((entry.availableKg % 50) * 100) / 100;
+        entry.targetUnitKg = targetUnitKg;
+        entry.convertible50KgBags = Math.floor((entry.availableKg + 1e-9) / targetUnitKg);
+        entry.remainingAfterConvKg = Math.max(0, Math.round((entry.availableKg - this.calcNetKg(entry.convertible50KgBags, targetUnitKg)) * 100) / 100);
       });
 
       return pool;
+    }
+
+    refreshLooseCardPreview(commodityId) {
+      const sel = document.getElementById(`conv-unit-select-${commodityId}`);
+      if (!sel) return;
+      if (!this.looseConvUnitPrefs) this.looseConvUnitPrefs = {};
+      this.looseConvUnitPrefs[commodityId] = parseFloat(sel.value) || 49;
+      this.renderKPIs();
+      this.renderShopStockView();
+      this.initLucide();
     }
 
     // -------------------------------------------------------------
@@ -1166,14 +1192,16 @@
       document.getElementById('weigh-display-commodity').textContent = `${comm.name} (${comm.localName || comm.code})`;
       document.getElementById('weigh-display-rawbags').textContent = `${lot.unweighedBags} raw bags`;
 
-      const defaultUnit = comm.unitKg === 100 ? '100' : '50';
+      const defaultUnit = comm.unitKg === 100 ? '100' : '49';
       document.getElementById('weigh-unit-kg').value = defaultUnit;
       document.getElementById('weigh-unit-label').textContent = defaultUnit;
       document.getElementById('weigh-datetime').value = this.getLocalDatetimeNow();
 
-      const unitKg = parseInt(defaultUnit, 10);
+      const unitKg = parseFloat(defaultUnit) || 49;
       const estBags = Math.floor(lot.unweighedBags);
-      document.getElementById('weigh-input-total-kg').value = estBags * unitKg;
+      this.weighInputMode = 'bags';
+      this.syncWeighPresetUI(unitKg);
+      document.getElementById('weigh-input-total-kg').value = this.calcNetKg(estBags, unitKg);
       document.getElementById('weigh-input-bags').value = estBags;
       document.getElementById('weigh-input-loose').value = 0;
 
@@ -1181,18 +1209,55 @@
       this.openModal('modal-weigh');
     }
 
+    syncWeighPresetUI(unitKg) {
+      const btn49 = document.getElementById('weigh-preset-49');
+      const btn485 = document.getElementById('weigh-preset-485');
+      const badge = document.getElementById('weigh-deduction-badge');
+      const activeCls = 'text-left p-2.5 rounded-xl border-2 border-indigo-600 bg-white shadow-sm transition-all';
+      const inactiveCls = 'text-left p-2.5 rounded-xl border border-slate-300 bg-white/80 hover:border-amber-500 transition-all';
+      if (btn49) btn49.className = unitKg === 49 ? activeCls : inactiveCls;
+      if (btn485) btn485.className = unitKg === 48.5 ? activeCls : inactiveCls;
+      if (badge) {
+        if (unitKg === 49) {
+          badge.textContent = '-1 kg Empty Bag (Clean)';
+          badge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold';
+        } else if (unitKg === 48.5) {
+          badge.textContent = '-1.5 kg (Bag + 0.5 kg Karda)';
+          badge.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-extrabold';
+        } else if (unitKg === 50) {
+          badge.textContent = '50 kg Flat (No Deduction)';
+          badge.className = 'px-2 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[10px] font-extrabold';
+        } else {
+          badge.textContent = `${unitKg} kg Bag`;
+          badge.className = 'px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold';
+        }
+      }
+    }
+
+    setWeighUnitPreset(unitKg) {
+      const sel = document.getElementById('weigh-unit-kg');
+      if (sel) sel.value = String(unitKg);
+      this.handleWeighUnitChange();
+    }
+
     handleWeighUnitChange() {
-      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      const unitKg = parseFloat(document.getElementById('weigh-unit-kg').value) || 49;
       document.getElementById('weigh-unit-label').textContent = unitKg;
-      this.handleWeighTotalChange();
+      this.syncWeighPresetUI(unitKg);
+      if (this.weighInputMode === 'total') {
+        this.handleWeighTotalChange();
+      } else {
+        this.handleWeighBagOrLooseChange();
+      }
     }
 
     handleWeighTotalChange() {
-      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      this.weighInputMode = 'total';
+      const unitKg = parseFloat(document.getElementById('weigh-unit-kg').value) || 49;
       const totalKg = parseFloat(document.getElementById('weigh-input-total-kg').value);
       if (!isNaN(totalKg) && totalKg >= 0) {
-        const bags = Math.floor(totalKg / unitKg);
-        const loose = Math.round((totalKg % unitKg) * 100) / 100;
+        const bags = Math.floor((totalKg + 1e-9) / unitKg);
+        const loose = Math.max(0, Math.round((totalKg - this.calcNetKg(bags, unitKg)) * 100) / 100);
         document.getElementById('weigh-input-bags').value = bags;
         document.getElementById('weigh-input-loose').value = loose;
       }
@@ -1200,22 +1265,32 @@
     }
 
     handleWeighBagOrLooseChange() {
-      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      this.weighInputMode = 'bags';
+      const unitKg = parseFloat(document.getElementById('weigh-unit-kg').value) || 49;
       const bags = parseInt(document.getElementById('weigh-input-bags').value, 10) || 0;
       const loose = parseFloat(document.getElementById('weigh-input-loose').value) || 0;
-      document.getElementById('weigh-input-total-kg').value = (bags * unitKg) + loose;
+      document.getElementById('weigh-input-total-kg').value = Math.round((this.calcNetKg(bags, unitKg) + loose) * 100) / 100;
       this.updateWeighCalculations();
     }
 
     updateWeighCalculations() {
-      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      const unitKg = parseFloat(document.getElementById('weigh-unit-kg').value) || 49;
       const bags = parseInt(document.getElementById('weigh-input-bags').value, 10) || 0;
       const loose = parseFloat(document.getElementById('weigh-input-loose').value) || 0;
-      const wholeKg = bags * unitKg;
-      const totalKg = wholeKg + loose;
+      const wholeKg = this.calcNetKg(bags, unitKg);
+      const totalKg = Math.round((wholeKg + loose) * 100) / 100;
 
+      let tareNote = '';
+      if (unitKg === 49) {
+        tareNote = ` • ${bags} kg bag wt excluded`;
+      } else if (unitKg === 48.5) {
+        const deductedKg = Math.round(bags * 1.5 * 100) / 100;
+        tareNote = ` • ${deductedKg} kg bag+karda excluded`;
+      }
+
+      const bagKind = (unitKg === 49 || unitKg === 48.5) ? `× 50kg Bags (@ ${unitKg} kg net)` : `Whole Bags (@ ${unitKg} kg)`;
       document.getElementById('weigh-live-calc-text').textContent =
-        `Yield: ${bags} Whole Bags (${wholeKg} kg) + ${loose} kg Loose = ${totalKg} kg Total Net (${(totalKg / 100).toFixed(2)} Qtl)`;
+        `Yield: ${bags} ${bagKind} = ${wholeKg} kg Product Net + ${loose} kg Loose = ${totalKg} kg Net (${(totalKg / 100).toFixed(2)} Qtl)${tareNote}`;
       document.getElementById('weigh-loose-notice-kg').textContent = `${loose} kg`;
     }
 
@@ -1225,7 +1300,7 @@
       const lot = this.state.inwardLots.find(l => l.lotId === lotId);
       if (!lot) return;
 
-      const unitKg = parseInt(document.getElementById('weigh-unit-kg').value, 10) || 50;
+      const unitKg = parseFloat(document.getElementById('weigh-unit-kg').value) || 49;
       const weighedBags = parseInt(document.getElementById('weigh-input-bags').value, 10);
       const residualLooseKg = parseFloat(document.getElementById('weigh-input-loose').value);
       const weighedDateTime = document.getElementById('weigh-datetime').value;
@@ -1248,7 +1323,7 @@
         toShopId: lot.currentShopId,
         toLocationId: lot.locationId,
         bags: weighedBags,
-        reason: `${weighedBags} bags (${unitKg}kg) + ${residualLooseKg}kg loose`
+        reason: `${weighedBags} bags (${this.formatBagNetDesc(unitKg)} = ${this.calcNetKg(weighedBags, unitKg)}kg net) + ${residualLooseKg}kg loose`
       });
 
       this.saveState();
@@ -1286,7 +1361,7 @@
         const unitKg = lot.weighUnitKg || (commObj && commObj.unitKg) || 50;
         const availBags = this.getLotAvailableBags(lot.lotId);
         const bags = availBags > 0 ? availBags : (lot.weighedBags || lot.unweighedBags || 0);
-        const netQtyQntl = Math.round(((bags * unitKg) / 100) * 1000) / 1000;
+        const netQtyQntl = Math.round((this.calcNetKg(bags, unitKg) / 100) * 1000) / 1000;
         const shopId = lot.currentShopId || lot.shopId || 'shop_mc';
         const originShop = lot.originShopId || shopId;
         const firmId = (shopId === 'shop_pc' || (shopId === 'shop_gd' && originShop === 'shop_pc')) ? 'firm2' : 'firm1';
@@ -1436,7 +1511,8 @@
       document.getElementById('sell-display-lot').textContent = displayLot;
       document.getElementById('sell-display-owner').textContent = displayOwner;
       document.getElementById('sell-display-commodity').textContent = comm.name;
-      document.getElementById('sell-display-qty').textContent = `${availBags} Bags (${availBags * unitKg} kg)`;
+      const availNetKg = this.calcNetKg(availBags, unitKg);
+      document.getElementById('sell-display-qty').textContent = `${availBags} Bags (${availNetKg} kg Net • ${this.formatBagNetDesc(unitKg)})`;
 
       const bagsInput = document.getElementById('sell-bags');
       const decBtn = document.getElementById('sell-bags-dec');
@@ -1512,10 +1588,10 @@
       if (sellBags > meta.availBags) sellBags = meta.availBags;
 
       const unitKg = meta.unitKg || 50;
-      const sellKg = sellBags * unitKg;
+      const sellKg = this.calcNetKg(sellBags, unitKg);
       const remBags = meta.isEdit ? 0 : Math.max(0, meta.availBags - sellBags);
-      const remKg = remBags * unitKg;
-      const payable = (sellKg * rate) / 100;
+      const remKg = this.calcNetKg(remBags, unitKg);
+      const payable = Math.round(((sellKg * rate) / 100) * 100) / 100;
 
       document.getElementById('sell-buyer-amount').value =
         `₹ ${payable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -1525,9 +1601,9 @@
         const rightHtml = meta.isEdit
           ? `<span class="font-bold text-slate-600">Already Sold (${sellBags} Bags)</span>`
           : (remBags > 0
-            ? `<span class="font-bold text-amber-700">Remaining in Stock: ${remBags} Bags (${remKg} kg)</span>`
+            ? `<span class="font-bold text-amber-700">Remaining in Stock: ${remBags} Bags (${remKg} kg Net)</span>`
             : `<span class="font-bold text-emerald-700">Full Lot Sale — 0 Bags left</span>`);
-        remEl.innerHTML = `<span>Selling: <strong>${sellBags}</strong> Bags (${sellKg} kg • ${(sellKg / 100).toFixed(2)} Qtl)</span>${rightHtml}`;
+        remEl.innerHTML = `<span>Selling: <strong>${sellBags}</strong> Bags (${sellKg} kg Net • ${(sellKg / 100).toFixed(2)} Qtl)</span>${rightHtml}`;
       }
 
       const btn = document.getElementById('sell-submit-btn');
@@ -1566,7 +1642,7 @@
 
         if (isEdit) {
           const bags = lot.weighedBags || 0;
-          const totalBuyerPayable = (bags * unitKg * ratePerQtl) / 100;
+          const totalBuyerPayable = Math.round(((this.calcNetKg(bags, unitKg) * ratePerQtl) / 100) * 100) / 100;
           lot.buyerId = buyerId;
           lot.billNumber = billNumber;
           lot.ratePerQtl = ratePerQtl;
@@ -1596,7 +1672,7 @@
             return;
           }
 
-          const totalBuyerPayable = (sellBags * unitKg * ratePerQtl) / 100;
+          const totalBuyerPayable = Math.round(((this.calcNetKg(sellBags, unitKg) * ratePerQtl) / 100) * 100) / 100;
           const isPartialSplit = sellBags < availBags;
 
           if (isPartialSplit) {
@@ -1744,7 +1820,7 @@
 
         if (isEdit) {
           const bags = shopLot.bags;
-          const totalBuyerPayable = (bags * unitKg * ratePerQtl) / 100;
+          const totalBuyerPayable = Math.round(((this.calcNetKg(bags, unitKg) * ratePerQtl) / 100) * 100) / 100;
           shopLot.buyerId = buyerId;
           shopLot.billNumber = billNumber;
           shopLot.ratePerQtl = ratePerQtl;
@@ -1769,7 +1845,7 @@
             return;
           }
 
-          const totalBuyerPayable = (sellBags * unitKg * ratePerQtl) / 100;
+          const totalBuyerPayable = Math.round(((this.calcNetKg(sellBags, unitKg) * ratePerQtl) / 100) * 100) / 100;
           const isPartialSplit = sellBags < availBags;
 
           if (isPartialSplit) {
@@ -2040,24 +2116,30 @@
     // SHOP OWNER LOOSE STOCK CONVERSION TO 50 KG BAGS
     // -------------------------------------------------------------
     convertLooseTo50KgBags(commodityId, convertAll = true) {
+      const unitSel = document.getElementById(`conv-unit-select-${commodityId}`);
+      if (!this.looseConvUnitPrefs) this.looseConvUnitPrefs = {};
+      const unitKg = unitSel ? (parseFloat(unitSel.value) || 49) : (parseFloat(this.looseConvUnitPrefs[commodityId]) || 49);
+      this.looseConvUnitPrefs[commodityId] = unitKg;
+
       const pool = this.getLoosePoolByCommodity()[commodityId];
-      if (!pool || pool.convertible50KgBags <= 0) {
-        alert('Not enough loose stock (need at least 50 kg) to convert into a 50 kg bag.');
+      const maxConvertible = pool ? Math.floor((pool.availableKg + 1e-9) / unitKg) : 0;
+      if (!pool || maxConvertible <= 0) {
+        alert(`Not enough loose stock (need at least ${unitKg} kg net) to pack a 50 kg bag (@ ${unitKg} kg net).`);
         return;
       }
 
-      let bagsToConvert = pool.convertible50KgBags;
+      let bagsToConvert = maxConvertible;
       if (!convertAll) {
         const customInput = document.getElementById(`conv-bags-input-${commodityId}`);
-        bagsToConvert = customInput ? parseInt(customInput.value, 10) : pool.convertible50KgBags;
+        bagsToConvert = customInput ? parseInt(customInput.value, 10) : maxConvertible;
       }
 
-      if (isNaN(bagsToConvert) || bagsToConvert <= 0 || bagsToConvert > pool.convertible50KgBags) {
-        alert(`Please enter between 1 and ${pool.convertible50KgBags} bags (50 kg each).`);
+      if (isNaN(bagsToConvert) || bagsToConvert <= 0 || bagsToConvert > maxConvertible) {
+        alert(`Please enter between 1 and ${maxConvertible} bags (50 kg @ ${unitKg} kg net each).`);
         return;
       }
 
-      const kgUsed = bagsToConvert * 50;
+      const kgUsed = this.calcNetKg(bagsToConvert, unitKg);
       const now = this.getLocalDatetimeNow();
       const shopLotId = this.getNextShopLotId(commodityId);
       const shopLotRecordId = this.generateId('shoplot');
@@ -2077,7 +2159,7 @@
         commodityId,
         shopId: defaultShopId,
         bagsConverted: bagsToConvert,
-        bagSizeKg: 50,
+        bagSizeKg: unitKg,
         kgUsed,
         shopLotId
       });
@@ -2091,7 +2173,7 @@
         locationId,
         commodityId,
         bags: bagsToConvert,
-        bagSizeKg: 50,
+        bagSizeKg: unitKg,
         totalKg: kgUsed,
         status: 'Weighed (Not Sold)',
         buyerId: '',
@@ -2108,7 +2190,7 @@
           toShopId: defaultShopId,
           toLocationId: locationId,
           bags: bagsToConvert,
-          reason: `Converted ${kgUsed} kg Shop Owner loose stock into ${bagsToConvert} × 50 kg bags`
+          reason: `Converted ${kgUsed} kg Shop Owner loose stock into ${bagsToConvert} × 50 kg bags (@ ${unitKg} kg net/bag)`
         }]
       });
 
@@ -2139,9 +2221,19 @@
       document.getElementById('edit-lot-location').value = lot.locationId || '';
 
       const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId);
-      const defaultUnit = lot.weighUnitKg || (comm && comm.unitKg) || 50;
+      const rawUnit = (lot.status === 'Weighed (Not Sold)' || lot.status === 'Sold') && lot.weighUnitKg
+        ? lot.weighUnitKg
+        : (comm && comm.unitKg === 100 ? 100 : 49);
+      const unitSelect = document.getElementById('edit-lot-weigh-unit');
+      const unitVal = String(rawUnit);
+      if (unitSelect && !Array.from(unitSelect.options).some(o => o.value === unitVal)) {
+        const opt = document.createElement('option');
+        opt.value = unitVal;
+        opt.textContent = `${unitVal} kg`;
+        unitSelect.appendChild(opt);
+      }
       document.getElementById('edit-lot-weigh-datetime').value = (lot.weighedDateTime || this.getLocalDatetimeNow()).slice(0, 16);
-      document.getElementById('edit-lot-weigh-unit').value = String(defaultUnit === 100 ? 100 : 50);
+      unitSelect.value = unitVal;
       document.getElementById('edit-lot-weighed-bags').value = lot.weighedBags || 0;
       document.getElementById('edit-lot-loose-kg').value = lot.residualLooseKg || 0;
 
@@ -2287,7 +2379,7 @@
         lot.soldDateTime = '';
         this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'farmer' && s.lotId === lot.lotId));
       } else {
-        const unitKg = parseInt(document.getElementById('edit-lot-weigh-unit').value, 10) || 50;
+        const unitKg = parseFloat(document.getElementById('edit-lot-weigh-unit').value) || 49;
         const weighedBags = parseInt(document.getElementById('edit-lot-weighed-bags').value, 10) || 0;
         const residualLooseKg = parseFloat(document.getElementById('edit-lot-loose-kg').value) || 0;
         const weighedDateTime = document.getElementById('edit-lot-weigh-datetime').value;
@@ -2313,7 +2405,8 @@
           const billNumber = document.getElementById('edit-lot-bill').value.trim();
           const soldDateTime = document.getElementById('edit-lot-sold-datetime').value;
           const ratePerQtl = parseFloat(document.getElementById('edit-lot-rate').value) || 0;
-          const totalBuyerPayable = (weighedBags * unitKg * ratePerQtl) / 100;
+          const netKg = this.calcNetKg(weighedBags, unitKg);
+          const totalBuyerPayable = Math.round(((netKg * ratePerQtl) / 100) * 100) / 100;
 
           lot.buyerId = buyerId;
           lot.billNumber = billNumber;
@@ -3505,9 +3598,9 @@
       const buyer = this.state.masters.buyers.find(b => b.id === sale.buyerId) || { name: 'Not Assigned' };
       const comm = this.state.masters.commodities.find(c => c.id === sale.commodityId) || { name: 'Unknown', unitKg: 50 };
       const unitKg = sale.bagSizeKg || comm.unitKg || 50;
-      const wholeKg = sale.soldBags * unitKg;
+      const wholeKg = this.calcNetKg(sale.soldBags, unitKg);
       const looseKg = sale.residualLooseKg || 0;
-      const totalKg = wholeKg + looseKg;
+      const totalKg = Math.round((wholeKg + looseKg) * 100) / 100;
 
       const html = `
         <div class="text-center pb-3 border-b border-dashed border-slate-300">
@@ -3531,7 +3624,7 @@
           <thead>
             <tr class="bg-slate-100 border-b border-slate-200 font-bold text-slate-700">
               <th class="p-1.5">Description</th>
-              <th class="p-1.5 text-right">Bags (${unitKg} kg)</th>
+              <th class="p-1.5 text-right">Bags (${this.formatBagNetDesc(unitKg)})</th>
               <th class="p-1.5 text-right">Weight</th>
               <th class="p-1.5 text-right">Rate/Qtl</th>
               <th class="p-1.5 text-right">Buyer Payable</th>
@@ -3813,12 +3906,15 @@
       const pool = this.getLoosePoolByCommodity();
       let totalLooseAvailableKg = 0;
       let totalConvertible50Kg = 0;
+      let remAfterConv = 0;
       Object.values(pool).forEach(entry => {
         if (this.filters.commodityId && entry.commodityId !== this.filters.commodityId) return;
         totalLooseAvailableKg += entry.availableKg;
         totalConvertible50Kg += entry.convertible50KgBags;
+        remAfterConv += entry.remainingAfterConvKg;
       });
-      const remAfterConv = Math.round((totalLooseAvailableKg % 50) * 100) / 100;
+      totalLooseAvailableKg = Math.round(totalLooseAvailableKg * 100) / 100;
+      remAfterConv = Math.round(remAfterConv * 100) / 100;
 
       document.getElementById('kpi-unweighed-bags').textContent = unweighedRawBags;
       document.getElementById('kpi-inward-total-sub').textContent = `${totalInwardBags} inward • ${totalOutwardBags} outward`;
@@ -3895,12 +3991,13 @@
         // Weighed (Not Sold)
         let weighedNotSoldHtml = `<span class="text-slate-300 text-xs">--</span>`;
         if (lot.status === 'Weighed (Not Sold)') {
+          const netKg = this.calcNetKg(lot.weighedBags, unitKg);
           weighedNotSoldHtml = `
             <div class="inline-flex flex-col items-center">
               <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
-                ${lot.weighedBags} Bags (${lot.weighedBags * unitKg} kg)
+                ${lot.weighedBags} Bags (${netKg} kg Net)
               </span>
-              <span class="text-[10px] text-indigo-600 font-semibold mt-0.5">In Shop Stock</span>
+              <span class="text-[10px] text-indigo-600 font-semibold mt-0.5">In Shop Stock • ${this.formatBagNetDesc(unitKg)}</span>
             </div>
           `;
         }
@@ -3908,13 +4005,14 @@
         // Sold Status & Buyer
         let soldBuyerHtml = '';
         if (lot.status === 'Sold') {
+          const soldNetKg = this.calcNetKg(lot.weighedBags, unitKg);
           soldBuyerHtml = `
             <div class="flex flex-col">
               <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800">
                 <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
                 Sold to: ${buyer ? this.escape(buyer.name) : 'Buyer'}
               </span>
-              <span class="text-[10px] text-slate-500 font-mono">${lot.weighedBags} Bags (${unitKg}kg)${lot.residualLooseKg > 0 ? ` • +${lot.residualLooseKg}kg loose→Shop` : ''}</span>
+              <span class="text-[10px] text-slate-500 font-mono">${lot.weighedBags} Bags (${soldNetKg} kg Net @ ${unitKg}kg)${lot.residualLooseKg > 0 ? ` • +${lot.residualLooseKg}kg loose→Shop` : ''}</span>
             </div>
           `;
         } else if (lot.status === 'Weighed (Not Sold)') {
@@ -4009,6 +4107,7 @@
           const comm = this.state.masters.commodities.find(c => c.id === lot.commodityId) || { name: 'Unknown' };
           const loc = this.state.masters.locations.find(l => l.id === lot.locationId) || { name: 'Shop Floor' };
           const unitKg = lot.weighUnitKg || 50;
+          const netKg = this.calcNetKg(lot.weighedBags, unitKg);
           return `
             <tr class="hover:bg-indigo-50/30 transition">
               <td class="py-3 px-4"><span class="lot-badge">${lot.lotId}</span></td>
@@ -4020,8 +4119,9 @@
               <td class="py-3 px-4 font-semibold">${this.escape(comm.name)}</td>
               <td class="py-3 px-4 text-center">
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
-                  ${lot.weighedBags} Bags (${lot.weighedBags * unitKg} kg)
+                  ${lot.weighedBags} Bags (${netKg} kg Net)
                 </span>
+                ${(unitKg === 49 || unitKg === 48.5) ? `<span class="block text-[10px] text-indigo-700 font-semibold mt-0.5">50kg Bag @ ${unitKg} kg net</span>` : ''}
               </td>
               <td class="py-3 px-4">
                 ${this.getShopBadgeHtml(lot.currentShopId, lot.originShopId)}
@@ -4057,7 +4157,9 @@
       } else {
         convCardsContainer.innerHTML = entries.map(entry => {
           const comm = this.state.masters.commodities.find(c => c.id === entry.commodityId) || { name: 'Unknown', localName: '' };
+          const unitKg = entry.targetUnitKg || 49;
           const canConvert = entry.convertible50KgBags > 0;
+          const neededKg = Math.max(0, Math.round((unitKg - entry.availableKg) * 100) / 100);
           return `
             <div class="p-4 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white space-y-3">
               <div class="flex items-start justify-between">
@@ -4081,9 +4183,18 @@
                   <span class="font-mono font-bold text-emerald-700">${entry.totalConvertedKg} kg</span>
                 </div>
                 <div>
-                  <span class="block text-[10px] text-slate-400 font-bold uppercase">50 kg Preview</span>
+                  <span class="block text-[10px] text-slate-400 font-bold uppercase">50 kg (@${unitKg}kg)</span>
                   <span class="font-mono font-bold text-indigo-800">${entry.convertible50KgBags} Bags + ${entry.remainingAfterConvKg} kg</span>
                 </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="text-[11px] font-bold text-slate-600">Net kg / 50kg Bag:</label>
+                <select id="conv-unit-select-${entry.commodityId}" onchange="app.refreshLooseCardPreview('${entry.commodityId}')" class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-amber-300 text-xs font-bold bg-white text-slate-800">
+                  <option value="49" ${unitKg === 49 ? 'selected' : ''}>49 kg Net / 50 kg Bag (Cleaned, -1 kg)</option>
+                  <option value="48.5" ${unitKg === 48.5 ? 'selected' : ''}>48.5 kg Net / 50 kg Bag (Unclean, -1.5 kg)</option>
+                  <option value="50" ${unitKg === 50 ? 'selected' : ''}>50 kg Flat / 50 kg Bag</option>
+                </select>
               </div>
 
               ${canConvert ? `
@@ -4107,13 +4218,13 @@
                     <button type="button" onclick="app.convertLooseTo50KgBags('${entry.commodityId}', true)"
                       class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
                       <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
-                      <span>Convert All (${entry.convertible50KgBags} × 50 kg Bags)</span>
+                      <span>Convert All (${entry.convertible50KgBags} × 50kg @ ${unitKg}kg)</span>
                     </button>
                   </div>
                 </div>
               ` : `
                 <div class="text-xs text-slate-500 font-semibold text-center py-1">
-                  ${entry.availableKg > 0 ? `Need ${(50 - entry.availableKg).toFixed(1)} kg more to pack next 50 kg bag.` : 'All loose stock converted to 50 kg bags!'}
+                  ${entry.availableKg > 0 ? `Need ${neededKg} kg more to pack next 50 kg bag (@ ${unitKg} kg net).` : 'All loose stock converted to 50 kg bags!'}
                 </div>
               `}
             </div>
@@ -4167,8 +4278,10 @@
           const loc = this.state.masters.locations.find(l => l.id === sl.locationId) || { name: 'Shop Floor' };
           const buyer = sl.buyerId ? (this.state.masters.buyers.find(b => b.id === sl.buyerId) || { name: 'Buyer' }) : null;
 
+          const unitSize = sl.bagSizeKg || 50;
+          const netTotalKg = (sl.totalKg && sl.totalKg > 0) ? sl.totalKg : this.calcNetKg(sl.bags, unitSize);
           const weighedUnsoldCol = sl.status === 'Weighed (Not Sold)'
-            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">${sl.bags} Bags (50 kg = ${sl.totalKg} kg)</span>`
+            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">${sl.bags} Bags (${this.formatBagNetDesc(unitSize)} = ${netTotalKg} kg Net)</span>`
             : `<span class="text-slate-300 text-xs">--</span>`;
 
           const soldBuyerCol = sl.status === 'Sold'
@@ -4177,7 +4290,7 @@
                   <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
                   Sold to: ${buyer ? this.escape(buyer.name) : 'Buyer'}
                 </span>
-                <span class="text-[10px] text-slate-500 font-mono">${sl.bags} × 50 kg (${sl.totalKg} kg)</span>
+                <span class="text-[10px] text-slate-500 font-mono">${sl.bags} × ${this.formatBagNetDesc(unitSize)} (${netTotalKg} kg Net)</span>
               </div>`
             : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Weighed — Not Sold</span>`;
 
@@ -4421,7 +4534,7 @@
         const buyer = this.state.masters.buyers.find(b => b.id === s.buyerId) || { name: 'Unknown' };
         const comm = this.state.masters.commodities.find(c => c.id === s.commodityId) || { name: 'Unknown', unitKg: 50 };
         const unitKg = s.bagSizeKg || comm.unitKg || 50;
-        const wholeKg = s.soldBags * unitKg;
+        const wholeKg = this.calcNetKg(s.soldBags, unitKg);
 
         const editAction = isShop
           ? `app.openEditShopLotModal('${s.shopLotRefId}')`
@@ -4438,8 +4551,8 @@
               ${this.escape(owner.name)} ${owner.sub ? `<span class="text-slate-400 text-xs font-normal">(${this.escape(owner.sub)})</span>` : ''}
             </td>
             <td class="py-3 px-4 font-semibold text-slate-800">${this.escape(comm.name)}</td>
-            <td class="py-3 px-4 font-bold font-mono text-emerald-800">${s.soldBags} Bags (${unitKg}kg)</td>
-            <td class="py-3 px-4 font-mono text-xs text-slate-700">${wholeKg} kg (${(wholeKg / 100).toFixed(2)} Qtl)</td>
+            <td class="py-3 px-4 font-bold font-mono text-emerald-800">${s.soldBags} Bags (${this.formatBagNetDesc(unitKg)})</td>
+            <td class="py-3 px-4 font-mono text-xs text-slate-700">${wholeKg} kg Net (${(wholeKg / 100).toFixed(2)} Qtl)</td>
             <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
               <button onclick="${editAction}" title="Edit All Columns" class="px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition inline-flex items-center gap-1">
                 <i data-lucide="edit-3" class="w-3 h-3"></i> Edit
@@ -4615,7 +4728,8 @@
           'Status': l.status,
           'Weighed (Not Sold) Bags': l.status === 'Weighed (Not Sold)' ? l.weighedBags : 0,
           'Sold Bags': l.status === 'Sold' ? l.weighedBags : 0,
-          'Bag Unit (kg)': l.weighUnitKg || comm.unitKg || 50,
+          'Net Weight / Bag (kg)': l.weighUnitKg || comm.unitKg || 50,
+          'Total Net Product Weight (kg)': (l.status === 'Weighed (Not Sold)' || l.status === 'Sold') ? this.calcNetKg(l.weighedBags, l.weighUnitKg || comm.unitKg || 50) : 0,
           'Residual Loose (kg -> Shop Owner)': l.residualLooseKg || 0,
           'Sold To (Buyer)': buyer.name,
           'Shop Bill No.': l.billNumber || '',
@@ -4639,7 +4753,8 @@
           'Owner': 'SHOP OWNER (Loose Conv.)',
           'Commodity': comm.name,
           '50 kg Bags': sl.bags,
-          'Total kg': sl.totalKg,
+          'Net kg / Bag': sl.bagSizeKg || 50,
+          'Total Net kg': sl.totalKg,
           'Status': sl.status,
           'Sold To (Buyer)': buyer.name,
           'Shop Bill No.': sl.billNumber || ''
@@ -4701,8 +4816,8 @@
           'Seller / Owner': owner.name,
           'Commodity': comm.name,
           'Sold Bags': s.soldBags,
-          'Bag Size (kg)': s.bagSizeKg || 50,
-          'Total Weight (kg)': s.soldBags * (s.bagSizeKg || 50),
+          'Net Weight / Bag (kg)': s.bagSizeKg || 50,
+          'Total Net Weight (kg)': this.calcNetKg(s.soldBags, s.bagSizeKg || 50),
           'Rate / Quintal': s.ratePerQtl,
           'Buyer Payable ₹': s.totalBuyerPayable
         };
