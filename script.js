@@ -24,6 +24,7 @@
   const LEGACY_STORAGE_KEY_V3 = 'gtco_stock_tracker_v3';
   const APMC_BILLS_URL = 'https://smpneel0212-commits.github.io/APMC-BILLS/';
   const PENDING_BILL_HANDOFF_KEY = 'gtco_pending_bill_handoff_v1';
+  const GTCO_BRIDGE_CHANNEL = 'gtco_apmc_bridge_v1';
 
   const STANDARD_ESTABLISHMENTS = [
     { id: 'shop_mc', name: 'MC Patil Traders', city: 'Sedam APMC Yard', shortName: 'MC Patil (Sedam)', type: 'Shop' },
@@ -65,6 +66,16 @@
       this.quickAddTargetId = null;
       this.isAuthenticated = false;
       this.editingBillKey = null;
+      const urlParams = new URLSearchParams(window.location.search || '');
+      this.isPickMode = urlParams.get('pickFor') === 'apmc-bills';
+      this.bridgeChannel = null;
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          this.bridgeChannel = new BroadcastChannel(GTCO_BRIDGE_CHANNEL);
+        }
+      } catch (e) {
+        console.warn('BroadcastChannel unavailable', e);
+      }
     }
 
     ensureStateDefaults(state) {
@@ -232,8 +243,50 @@
       return freshState;
     }
 
+    broadcastBridgeMessage(type, extra = {}) {
+      const msg = {
+        type,
+        msgId: `gtco_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        snapshot: this.state,
+        ...extra
+      };
+      try {
+        if (this.bridgeChannel) this.bridgeChannel.postMessage(msg);
+      } catch (e) {
+        console.warn('BroadcastChannel send failed', e);
+      }
+      if (window.opener && !window.opener.closed) {
+        try {
+          window.opener.postMessage(msg, '*');
+        } catch (e) {
+          console.warn('window.opener postMessage failed', e);
+        }
+      }
+    }
+
+    resolveApmcBillsBaseUrl() {
+      if (typeof window !== 'undefined' && window.GTCO_BILLS_BASE_URL) {
+        return window.GTCO_BILLS_BASE_URL;
+      }
+      if (typeof window !== 'undefined' && /^\/GTCO-STOCK-TRACKEr(?:\/|$)/i.test(window.location.pathname || '')) {
+        return `${window.location.origin}/APMC-BILLS/`;
+      }
+      return APMC_BILLS_URL;
+    }
+
+    returnToBillingPortal() {
+      this.broadcastBridgeMessage('GTCO_STATE_SYNC');
+      if (window.opener && !window.opener.closed) {
+        try { window.opener.focus(); } catch (e) { /* ignore */ }
+        window.close();
+        return;
+      }
+      window.location.href = this.resolveApmcBillsBaseUrl();
+    }
+
     saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
+      this.broadcastBridgeMessage('GTCO_STATE_SYNC');
     }
 
     clearAllEntries() {
@@ -358,6 +411,10 @@
       this.populateFilterDropdowns();
       this.renderAll();
       this.initLucide();
+
+      const pickBanner = document.getElementById('gtco-pick-mode-banner');
+      if (pickBanner) pickBanner.classList.toggle('hidden', !this.isPickMode);
+      this.broadcastBridgeMessage('GTCO_STATE_SYNC');
 
       const dtInput = document.getElementById('inward-datetime');
       if (dtInput) dtInput.value = this.getLocalDatetimeNow();
@@ -1490,6 +1547,19 @@
         console.warn('Could not save pending bill handoff', err);
       }
 
+      if (this.isPickMode && window.opener && !window.opener.closed) {
+        this.broadcastBridgeMessage('GTCO_SELECT_LOT', { payload });
+        const titleEl = document.getElementById('gtco-pick-mode-title');
+        if (titleEl) {
+          titleEl.innerHTML = `Sent Lot <strong>${this.escape(payload.lotId)}</strong> (${this.escape(payload.commodity)}) to APMC Billing Portal!`;
+        }
+        try { window.opener.focus(); } catch (e) { /* ignore */ }
+        window.close();
+        return;
+      }
+
+      this.broadcastBridgeMessage('GTCO_STATE_SYNC');
+
       const params = new URLSearchParams({
         from: 'gtco',
         targetType: payload.targetType,
@@ -1508,9 +1578,7 @@
         unitKg: payload.unitKg
       });
 
-      const baseUrl = (typeof window !== 'undefined' && window.GTCO_BILLS_BASE_URL)
-        ? window.GTCO_BILLS_BASE_URL
-        : APMC_BILLS_URL;
+      const baseUrl = this.resolveApmcBillsBaseUrl();
       window.location.href = `${baseUrl}?${params.toString()}`;
     }
 
@@ -4493,10 +4561,18 @@
               <i data-lucide="scale" class="w-3 h-3"></i> Weigh
             </button>
           `;
+          if (this.isPickMode && inStockBags > 0) {
+            actionHtml += `
+              <button onclick="app.redirectToBillingPortal('farmer', '${lot.lotId}')" title="Select for APMC Bill" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
+                <i data-lucide="check-circle" class="w-3 h-3"></i> Select for Bill
+              </button>
+            `;
+          }
         } else if (lot.status === 'Weighed (Not Sold)') {
+          const sellBtnLabel = this.isPickMode ? 'Select for Bill' : 'Sell';
           actionHtml += `
             <button onclick="app.redirectToBillingPortal('farmer', '${lot.lotId}')" title="Sell &amp; Open APMC Billing Portal" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
-              <i data-lucide="indian-rupee" class="w-3 h-3"></i> Sell
+              <i data-lucide="indian-rupee" class="w-3 h-3"></i> ${sellBtnLabel}
             </button>
           `;
         } else {
@@ -4596,7 +4672,7 @@
                   <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i> Move
                 </button>
                 <button onclick="app.redirectToBillingPortal('farmer', '${lot.lotId}')" title="Sell &amp; Open APMC Billing Portal" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
-                  <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> Sell
+                  <i data-lucide="indian-rupee" class="w-3.5 h-3.5"></i> ${this.isPickMode ? 'Select for Bill' : 'Sell'}
                 </button>
                 <button onclick="app.openEditLotModal('${lot.lotId}')" title="Edit All Columns" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
                   <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Edit
@@ -4769,7 +4845,7 @@
                 <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
               </button>
               <button onclick="app.redirectToBillingPortal('shop', '${sl.id}')" title="Sell &amp; Open APMC Billing Portal" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
-                <i data-lucide="indian-rupee" class="w-3 h-3"></i> Sell
+                <i data-lucide="indian-rupee" class="w-3 h-3"></i> ${this.isPickMode ? 'Select for Bill' : 'Sell'}
               </button> `
             : '') +
             `<button onclick="app.openEditShopLotModal('${sl.id}')" title="Edit All Columns" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
