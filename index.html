@@ -47,7 +47,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=8.0">
+  <link rel="stylesheet" href="style.css?v=9.0">
 </head>
 <body class="bg-gradient-to-br from-slate-50 via-slate-100/50 to-emerald-50/40 text-slate-900 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-600 selection:text-white tabular-nums">
 
@@ -651,7 +651,7 @@
                   <th class="py-3 px-3">Commodity</th>
                   <th class="py-3 px-3">From (Shop & Storage)</th>
                   <th class="py-3 px-3">To (Shop & Storage)</th>
-                  <th class="py-3 px-3 text-center">Bags Moved</th>
+                  <th class="py-3 px-3 text-center">Qty Moved</th>
                   <th class="py-3 px-3">Purpose / Reason</th>
                   <th class="py-3 px-3">Vehicle #</th>
                   <th class="py-3 px-3 text-right">Actions</th>
@@ -693,7 +693,7 @@
                   <th class="py-3 px-4">Source Lot ID</th>
                   <th class="py-3 px-4">Commodity</th>
                   <th class="py-3 px-4">Owner / Farmer</th>
-                  <th class="py-3 px-4 text-center font-bold text-amber-700">Outward Bags</th>
+                  <th class="py-3 px-4 text-center font-bold text-amber-700">Outward Qty</th>
                   <th class="py-3 px-4">Dispatched To</th>
                   <th class="py-3 px-4">Vehicle #</th>
                   <th class="py-3 px-4 text-right">Actions</th>
@@ -1140,20 +1140,25 @@
           </div>
         </div>
 
-        <!-- Weighing Date & Bag Unit -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Weighing Date, Bag Unit & Indicative Rate -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div>
-            <label for="weigh-datetime" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Weighing Date & Time *</label>
-            <input type="datetime-local" id="weigh-datetime" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+            <label for="weigh-datetime" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Weighing Date *</label>
+            <input type="datetime-local" id="weigh-datetime" required class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
           </div>
           <div>
-            <label for="weigh-unit-kg" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">50 kg Bag Net Produce Weight *</label>
-            <select id="weigh-unit-kg" onchange="app.handleWeighUnitChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+            <label for="weigh-unit-kg" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Net Wt / 50kg Bag *</label>
+            <select id="weigh-unit-kg" onchange="app.handleWeighUnitChange()" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
               <option value="49">49 kg Net / 50kg (Cleaned: -1kg)</option>
               <option value="48.5">48.5 kg Net / 50kg (Unclean: -1.5kg)</option>
               <option value="50">50 kg Flat (No Bag Deduction)</option>
               <option value="100">100 kg Quintal Bag</option>
             </select>
+          </div>
+          <div>
+            <label for="weigh-rate" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Rate @ Weigh (₹/Qtl)</label>
+            <input type="number" min="0" step="0.5" id="weigh-rate" placeholder="Optional e.g. 7200"
+              class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
           </div>
         </div>
 
@@ -1271,12 +1276,13 @@
             <span id="sell-display-commodity" class="font-bold text-slate-900 truncate block">--</span>
           </div>
           <div>
-            <span class="text-slate-500 block">Available Stock</span>
+            <span class="text-slate-500 block">Weighed Qty &amp; Rate</span>
             <span id="sell-display-qty" class="font-bold text-emerald-800">--</span>
+            <span id="sell-display-weigh-rate" class="block text-[10px] font-semibold text-slate-500"></span>
           </div>
         </div>
 
-        <!-- Partial / Full Bags Selector -->
+        <!-- Partial / Full Bags + Actual Sold Net Weight Selector -->
         <div id="sell-qty-box" class="p-3.5 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <label for="sell-bags" class="block text-xs font-extrabold text-indigo-950 uppercase tracking-wider">
@@ -1290,13 +1296,28 @@
           <div class="flex items-center gap-2">
             <button type="button" id="sell-bags-dec" onclick="app.adjustSellBags(-1)"
               class="w-9 h-9 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-100 text-indigo-900 font-extrabold text-base flex items-center justify-center transition">-</button>
-            <input type="number" id="sell-bags" min="1" step="1" required oninput="app.updateSellAmountPreview()"
+            <input type="number" id="sell-bags" min="1" step="1" required oninput="app.handleSellBagsInput()"
               class="flex-1 px-3 py-2 rounded-xl border border-indigo-300 text-center text-base font-mono font-extrabold bg-white text-slate-900 focus:ring-2 focus:ring-indigo-500">
             <button type="button" id="sell-bags-inc" onclick="app.adjustSellBags(1)"
               class="w-9 h-9 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-100 text-indigo-900 font-extrabold text-base flex items-center justify-center transition">+</button>
           </div>
 
-          <div id="sell-remaining-preview" class="text-[11px] font-semibold text-indigo-900 bg-white/90 px-3 py-1.5 rounded-xl border border-indigo-100 flex items-center justify-between gap-2">
+          <!-- Actual Sold / Weighbridge Net Weight (Moisture / Dry Shrinkage Adjustment) -->
+          <div class="p-2.5 rounded-xl bg-white/95 border border-indigo-200/80 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label for="sell-sold-net-kg" class="block text-[11px] font-extrabold text-slate-700 uppercase tracking-wider">
+                Actual Sold Net Wt (kg) <span class="font-normal normal-case text-slate-500">(Weighbridge / Moisture Adjusted)</span>
+              </label>
+              <button type="button" onclick="app.resetSellSoldNetKg()" class="text-[10px] font-bold text-indigo-700 hover:underline whitespace-nowrap">Reset to Weighed Wt</button>
+            </div>
+            <div class="flex items-center gap-2">
+              <input type="number" step="0.1" min="0.1" id="sell-sold-net-kg" required oninput="app.handleSellNetKgInput()"
+                class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-mono font-extrabold bg-slate-50 focus:bg-white text-slate-900">
+              <span id="sell-variance-pill" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold whitespace-nowrap">Exact Match</span>
+            </div>
+          </div>
+
+          <div id="sell-remaining-preview" class="text-[11px] font-semibold text-indigo-900 bg-white/90 px-3 py-1.5 rounded-xl border border-indigo-100 flex flex-wrap items-center justify-between gap-2">
             <span>Selling: 0 Bags (0 kg)</span>
             <span class="font-bold text-amber-700">Remaining: 0 Bags</span>
           </div>
@@ -1421,13 +1442,21 @@
           </div>
         </div>
 
-        <!-- Bags to Dispatch & Type -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <!-- Bags to Dispatch, Dispatched Net Weight & Type -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label for="outward-bags" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Outward Bags to Dispatch *
+              Outward Bags *
             </label>
-            <input type="number" step="0.5" id="outward-bags" min="0.5" required placeholder="e.g. 10" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900">
+            <input type="number" step="0.5" id="outward-bags" min="0.5" required oninput="app.handleOutwardBagsChange()" placeholder="e.g. 10" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+
+          <div>
+            <label for="outward-net-kg" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              Actual Net Wt (kg)
+            </label>
+            <input type="number" step="0.1" id="outward-net-kg" min="0" oninput="app.updateOutwardVariancePreview()" placeholder="Auto / Reweighed" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
+            <span id="outward-net-variance" class="block text-[10px] font-semibold text-slate-500 mt-0.5"></span>
           </div>
 
           <div>
@@ -1763,14 +1792,14 @@
         <!-- Weighing Details Section -->
         <div id="edit-lot-weigh-section" class="hidden p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200 space-y-3">
           <div class="text-xs font-bold text-indigo-900 uppercase tracking-wider">Weighing Details (In Shop Stock / Sold)</div>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
             <div>
               <label for="edit-lot-weigh-datetime" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Weighed Date</label>
               <input type="datetime-local" id="edit-lot-weigh-datetime" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white text-slate-900">
             </div>
             <div>
               <label for="edit-lot-weigh-unit" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Net kg / Bag</label>
-              <select id="edit-lot-weigh-unit" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white text-slate-900">
+              <select id="edit-lot-weigh-unit" onchange="app.handleEditLotWeighFieldsChange()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white text-slate-900">
                 <option value="49">49 kg Net (50kg Clean)</option>
                 <option value="48.5">48.5 kg Net (50kg Unclean)</option>
                 <option value="50">50 kg Flat</option>
@@ -1779,11 +1808,15 @@
             </div>
             <div>
               <label for="edit-lot-weighed-bags" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Weighed Bags</label>
-              <input type="number" min="0" id="edit-lot-weighed-bags" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
+              <input type="number" min="0" id="edit-lot-weighed-bags" oninput="app.handleEditLotWeighFieldsChange()" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
             </div>
             <div>
               <label for="edit-lot-loose-kg" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Loose (kg)</label>
               <input type="number" step="0.1" min="0" id="edit-lot-loose-kg" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
+            </div>
+            <div>
+              <label for="edit-lot-weigh-rate" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Rate @ Weigh ₹</label>
+              <input type="number" min="0" step="0.5" id="edit-lot-weigh-rate" placeholder="₹/Qtl" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
             </div>
           </div>
         </div>
@@ -1808,8 +1841,12 @@
               <input type="datetime-local" id="edit-lot-sold-datetime" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white text-slate-900">
             </div>
             <div>
-              <label for="edit-lot-rate" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Rate per Qtl (100 kg) ₹</label>
-              <input type="number" min="0" id="edit-lot-rate" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
+              <label for="edit-lot-rate" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Sale Rate per Qtl ₹</label>
+              <input type="number" min="0" step="0.5" id="edit-lot-rate" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
+            </div>
+            <div class="sm:col-span-2">
+              <label for="edit-lot-sold-net-kg" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Actual Sold / Weighbridge Net Weight (kg)</label>
+              <input type="number" min="0" step="0.1" id="edit-lot-sold-net-kg" oninput="app.editLotHasManualVariance = true" placeholder="Leave blank to use Weighed Bags × Bag Net kg" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
             </div>
           </div>
         </div>
@@ -1908,7 +1945,11 @@
             </div>
             <div>
               <label for="edit-shoplot-rate" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Rate per Qtl ₹</label>
-              <input type="number" min="0" id="edit-shoplot-rate" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
+              <input type="number" min="0" step="0.5" id="edit-shoplot-rate" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
+            </div>
+            <div class="sm:col-span-2">
+              <label for="edit-shoplot-sold-net-kg" class="block text-[11px] font-bold text-slate-700 uppercase mb-1">Actual Sold / Weighbridge Net Weight (kg)</label>
+              <input type="number" min="0" step="0.1" id="edit-shoplot-sold-net-kg" placeholder="Leave blank to use Packed Net Weight" class="w-full px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white text-slate-900">
             </div>
           </div>
         </div>
@@ -1981,17 +2022,22 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label for="transfer-bags" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Bags to Move *</label>
-            <input type="number" step="0.5" min="0.5" id="transfer-bags" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
+            <input type="number" step="0.5" min="0.5" id="transfer-bags" required oninput="app.handleTransferBagsChange()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
           </div>
           <div>
-            <label for="transfer-datetime" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Transfer Date & Time *</label>
+            <label for="transfer-net-kg" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Moved Net Wt (kg)</label>
+            <input type="number" step="0.1" min="0" id="transfer-net-kg" oninput="app.updateTransferVariancePreview()" placeholder="Auto / Reweighed" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
+            <span id="transfer-net-variance" class="block text-[10px] font-semibold text-slate-500 mt-0.5"></span>
+          </div>
+          <div>
+            <label for="transfer-datetime" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Transfer Date *</label>
             <input type="datetime-local" id="transfer-datetime" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
           </div>
           <div>
-            <label for="transfer-vehicle" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Vehicle / Transport #</label>
+            <label for="transfer-vehicle" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Vehicle #</label>
             <input type="text" id="transfer-vehicle" placeholder="e.g. KA-32-B-1234" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold uppercase bg-slate-50 focus:bg-white text-slate-900">
           </div>
         </div>
@@ -2064,10 +2110,14 @@
             <select id="edit-transfer-to-loc" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 text-slate-900"></select>
           </div>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label for="edit-transfer-bags" class="block text-xs font-bold text-slate-700 uppercase mb-1">Bags Moved *</label>
             <input type="number" step="0.5" min="0.5" id="edit-transfer-bags" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 text-slate-900">
+          </div>
+          <div>
+            <label for="edit-transfer-net-kg" class="block text-xs font-bold text-slate-700 uppercase mb-1">Moved Net Wt (kg)</label>
+            <input type="number" step="0.1" min="0" id="edit-transfer-net-kg" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 text-slate-900">
           </div>
           <div>
             <label for="edit-transfer-vehicle" class="block text-xs font-bold text-slate-700 uppercase mb-1">Vehicle #</label>
@@ -2170,6 +2220,6 @@
     </div>
   </div>
 
-  <script src="script.js?v=8.0"></script>
+  <script src="script.js?v=9.0"></script>
 </body>
 </html>
