@@ -287,6 +287,9 @@
     saveState() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
       this.broadcastBridgeMessage('GTCO_STATE_SYNC');
+      if (window.GtcoSyncEngine && !this._suppressCloudMark) {
+        window.GtcoSyncEngine.markLocalChanged('gtco');
+      }
     }
 
     clearAllEntries() {
@@ -316,9 +319,215 @@
     }
 
     // -------------------------------------------------------------
+    // CROSS-DEVICE SYNC, BACKUP & RESTORE UI
+    // -------------------------------------------------------------
+    initSyncEngine() {
+      if (!window.GtcoSyncEngine || this._syncInitialized) return;
+      this._syncInitialized = true;
+      window.GtcoSyncEngine.init({
+        appName: 'gtco',
+        onStatusChange: (status) => this.updateSyncHeaderBadge(status),
+        onToast: (msg, isErr) => this.showToast(msg, isErr),
+        onRemoteDataApplied: (scopes, source) => {
+          if (scopes.includes('gtco')) {
+            this._suppressCloudMark = true;
+            try {
+              this.state = this.loadState();
+              if (this.isAuthenticated) {
+                this.populateFilterDropdowns();
+                this.renderAll();
+              }
+            } finally {
+              this._suppressCloudMark = false;
+            }
+            if (source === 'cloud') {
+              this.showToast('Synced latest data from Cloud.');
+            }
+          }
+          this.refreshSyncModalStatus();
+        }
+      });
+    }
+
+    showToast(msg, isError = false) {
+      const el = document.getElementById('gtco-toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-sm z-[60] px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold text-white ${isError ? 'bg-rose-700' : 'bg-slate-900'}`;
+      if (this._toastTimer) clearTimeout(this._toastTimer);
+      this._toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 3600);
+    }
+
+    updateSyncHeaderBadge(status) {
+      if (!status && window.GtcoSyncEngine) status = window.GtcoSyncEngine.getStatusSummary();
+      if (!status) return;
+      const dot = document.getElementById('sync-header-dot');
+      const label = document.getElementById('sync-header-label');
+      if (dot) {
+        if (status.isSyncing) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse flex-shrink-0';
+        } else if (status.lastError) {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500 flex-shrink-0';
+        } else if (status.configured) {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500 flex-shrink-0';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-slate-400 flex-shrink-0';
+        }
+      }
+      if (label) {
+        label.textContent = status.isSyncing ? 'Syncing...' : (status.configured ? 'Synced' : 'Sync');
+      }
+      this.refreshSyncModalStatus(status);
+    }
+
+    refreshSyncModalStatus(status) {
+      if (!window.GtcoSyncEngine) return;
+      if (!status) status = window.GtcoSyncEngine.getStatusSummary();
+      const counts = window.GtcoSyncEngine.getBackupCounts();
+      const titleEl = document.getElementById('sync-status-title');
+      const subEl = document.getElementById('sync-status-sub');
+      if (titleEl) {
+        if (status.lastError) {
+          titleEl.textContent = `Cloud Error: ${status.lastError}`;
+          titleEl.className = 'font-bold text-rose-700';
+        } else if (status.configured) {
+          const when = status.lastCloudSyncAt ? this.formatDateTime(status.lastCloudSyncAt) : 'Connected';
+          titleEl.textContent = `Cloud Sync Active (${status.provider.toUpperCase()} • ${status.roomId}) — ${when}`;
+          titleEl.className = 'font-bold text-emerald-800';
+        } else {
+          titleEl.textContent = 'Mode: Local Browser Storage Only (Use JSON Backup or connect Cloud)';
+          titleEl.className = 'font-bold text-slate-800';
+        }
+      }
+      if (subEl) {
+        subEl.textContent = `Local data: ${counts.lots} inward lots • ${counts.sales} stock sales • ${counts.bills} APMC bills`;
+      }
+    }
+
+    openSyncModal() {
+      if (window.GtcoSyncEngine) {
+        const cfg = window.GtcoSyncEngine.readCfg();
+        document.getElementById('sync-enabled').checked = Boolean(cfg.enabled);
+        document.getElementById('sync-provider').value = cfg.provider || 'firebase';
+        document.getElementById('sync-room').value = cfg.roomId || 'gtco-patil-main';
+        document.getElementById('sync-endpoint').value = cfg.endpoint || '';
+        document.getElementById('sync-apikey').value = cfg.apiKey || '';
+        document.getElementById('sync-device-name').value = cfg.deviceName || '';
+        document.getElementById('sync-auto').checked = cfg.autoSync !== false;
+        this.toggleSyncProviderFields();
+        this.refreshSyncModalStatus();
+      }
+      this.openModal('modal-sync');
+      this.initLucide();
+    }
+
+    toggleSyncProviderFields() {
+      const provider = document.getElementById('sync-provider').value;
+      const isSupa = provider === 'supabase';
+      document.getElementById('sync-endpoint-label').textContent = isSupa ? 'Supabase Project URL' : 'Firebase Realtime DB URL';
+      document.getElementById('sync-endpoint').placeholder = isSupa ? 'https://xxxx.supabase.co' : 'https://your-app-default-rtdb.firebaseio.com';
+      document.getElementById('sync-apikey-label').textContent = isSupa ? 'Supabase Anon Key *' : 'Auth Secret / Key (Optional)';
+      document.getElementById('sync-guide-firebase').classList.toggle('hidden', isSupa);
+      document.getElementById('sync-guide-supabase').classList.toggle('hidden', !isSupa);
+    }
+
+    async handleSaveSyncSettings(e) {
+      if (e) e.preventDefault();
+      if (!window.GtcoSyncEngine) return;
+      const enabled = document.getElementById('sync-enabled').checked;
+      const provider = document.getElementById('sync-provider').value;
+      const roomId = document.getElementById('sync-room').value.trim() || 'gtco-patil-main';
+      const endpoint = document.getElementById('sync-endpoint').value.trim();
+      const apiKey = document.getElementById('sync-apikey').value.trim();
+      const deviceName = document.getElementById('sync-device-name').value.trim();
+      const autoSync = document.getElementById('sync-auto').checked;
+
+      window.GtcoSyncEngine.saveCfg({ enabled, provider, roomId, endpoint, apiKey, deviceName, autoSync });
+      if (!enabled || !endpoint) {
+        this.showToast('Sync settings saved (Cloud Sync paused).');
+        this.refreshSyncModalStatus();
+        return;
+      }
+      await this.handleCloudSyncNow('auto');
+    }
+
+    async handleCloudSyncNow(mode = 'auto') {
+      if (!window.GtcoSyncEngine) return;
+      try {
+        window.GtcoSyncEngine.saveCfg({
+          enabled: true,
+          provider: document.getElementById('sync-provider').value,
+          roomId: document.getElementById('sync-room').value.trim() || 'gtco-patil-main',
+          endpoint: document.getElementById('sync-endpoint').value.trim(),
+          apiKey: document.getElementById('sync-apikey').value.trim(),
+          deviceName: document.getElementById('sync-device-name').value.trim(),
+          autoSync: document.getElementById('sync-auto').checked
+        });
+        const res = await window.GtcoSyncEngine.syncNow(mode);
+        const msg = mode === 'push'
+          ? 'Pushed local data to Cloud.'
+          : (mode === 'pull' ? 'Pulled latest Cloud data to this device.' : (res.pulledScopes.length ? 'Updated from Cloud!' : 'Already up to date with Cloud.'));
+        this.showToast(msg);
+      } catch (err) {
+        this.showToast(err && err.message ? err.message : 'Cloud sync failed.', true);
+      }
+      this.refreshSyncModalStatus();
+    }
+
+    handleDownloadBackup() {
+      if (window.GtcoSyncEngine) window.GtcoSyncEngine.downloadCombinedBackup();
+    }
+
+    handleShareBackup() {
+      if (window.GtcoSyncEngine) window.GtcoSyncEngine.shareCombinedBackup();
+    }
+
+    handleRestoreBackupInput(e) {
+      const file = e && e.target && e.target.files && e.target.files[0];
+      if (!file || !window.GtcoSyncEngine) return;
+      window.GtcoSyncEngine.restoreFromFile(
+        file,
+        () => {
+          this.refreshSyncModalStatus();
+          if (e.target) e.target.value = '';
+        },
+        () => {
+          if (e.target) e.target.value = '';
+        }
+      );
+    }
+
+    async handleCopyMobileSyncLink() {
+      if (!window.GtcoSyncEngine) return;
+      try {
+        window.GtcoSyncEngine.saveCfg({
+          enabled: true,
+          provider: document.getElementById('sync-provider').value,
+          roomId: document.getElementById('sync-room').value.trim() || 'gtco-patil-main',
+          endpoint: document.getElementById('sync-endpoint').value.trim(),
+          apiKey: document.getElementById('sync-apikey').value.trim(),
+          deviceName: document.getElementById('sync-device-name').value.trim(),
+          autoSync: document.getElementById('sync-auto').checked
+        });
+        const link = window.GtcoSyncEngine.buildMobileSetupLink();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(link);
+          this.showToast('Mobile Setup Link copied! Send it to your phone (e.g. WhatsApp) and tap it.');
+        } else {
+          window.prompt('Copy and open this link on your mobile phone:', link);
+        }
+      } catch (err) {
+        this.showToast(err && err.message ? err.message : 'Enter Cloud URL first.', true);
+      }
+    }
+
+    // -------------------------------------------------------------
     // AUTHENTICATION LOGIC (PAISABHAI COMPATIBLE)
     // -------------------------------------------------------------
     checkAuth() {
+      this.initSyncEngine();
       const isAuth = localStorage.getItem(AUTH_CONFIG.storageKey) === 'true';
       if (isAuth) {
         this.isAuthenticated = true;
