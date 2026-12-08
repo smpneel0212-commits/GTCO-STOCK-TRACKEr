@@ -2,7 +2,7 @@
 
 > **Domain:** Agricultural Produce Market Committee (APMC)  
 > **Target User:** Commission Agent / Arhatiya  
-> **Security:** Cross-Device Access Lock (Username: `SHARNU PATIL` / Password: `02161301`)  
+> **Security:** Cross-Device Access Lock Enabled  
 > **Architecture:** Master-Driven Ledger (inspired by Paisabhai)  
 > **Deployment:** GitHub Pages (Serverless Client-Side Single Page Application)
 
@@ -57,5 +57,3 @@ One-click export creates a multi-sheet `.xlsx` workbook containing:
 
 ## 🚀 Live Access
 **[https://smpneel0212-commits.github.io/GTCO-STOCK-TRACKEr/](https://smpneel0212-commits.github.io/GTCO-STOCK-TRACKEr/)**
-- **Username:** `SHARNU PATIL` *(case-insensitive)*
-- **Password:** `02161301`
