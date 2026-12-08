@@ -1,7 +1,7 @@
 /**
  * GTCO Stock Tracker - APMC Agent Ledger & Inventory Platform
  * Master-driven architecture inspired by Paisabhai.
- * Protected with Paisabhai Cross-Device Access Lock (SHARNU PATIL / 02161301).
+ * Protected with Paisabhai Cross-Device Access Lock (SHA-256 hashed credentials).
  *
  * Lifecycle Support:
  * 1. Stored (Unweighed) -> 2. Weighed (Not Sold - Kept in Shop Stock) -> 3. Sold (Buyer + Optional Shop Bill No.)
@@ -11,11 +11,13 @@
 (function () {
   'use strict';
 
-  // Authentication configuration matching Paisabhai
+  // Authentication configuration (SHA-256 hashed — no plaintext password in source)
   const AUTH_CONFIG = {
     username: 'SHARNU PATIL',
-    password: '02161301',
-    storageKey: 'gtco_auth_session_v1'
+    passwordHash: '395c8d37eef9c600c8ba00126ee0a944ce65f2d99e8303eed08566b3efa09052',
+    storageKey: 'gtco_auth_session_v1',
+    customHashKey: 'gtco_custom_pw_hash_v1',
+    alertCfgKey: 'gtco_login_alert_cfg_v1'
   };
 
   const STORAGE_KEY = 'gtco_stock_tracker_v6';
@@ -565,7 +567,130 @@
       this.initLucide();
     }
 
-    handleLogin(e) {
+    async sha256Hex(text) {
+      const data = new TextEncoder().encode(String(text || ''));
+      const digest = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    getDeviceFingerprint() {
+      let devId = localStorage.getItem('gtco_device_id_v1');
+      if (!devId) {
+        devId = 'dev_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+        localStorage.setItem('gtco_device_id_v1', devId);
+      }
+      const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+      const syncCfg = window.GtcoSyncEngine ? window.GtcoSyncEngine.readCfg() : {};
+      const deviceName = (syncCfg && syncCfg.deviceName) ? syncCfg.deviceName : (isMob ? 'Mobile Phone' : 'Shop PC');
+      return {
+        deviceId: devId,
+        deviceName,
+        platform: isMob ? 'Mobile' : 'Desktop',
+        userAgent: (navigator.userAgent || '').slice(0, 110)
+      };
+    }
+
+    recordDeviceSession(status = 'Active') {
+      if (!this.state.deviceSessions) this.state.deviceSessions = [];
+      const info = this.getDeviceFingerprint();
+      const nowIso = new Date().toISOString();
+      const idx = this.state.deviceSessions.findIndex(d => d.deviceId === info.deviceId);
+      const entry = {
+        ...info,
+        status,
+        lastActiveAt: nowIso,
+        loginAt: idx >= 0 ? (this.state.deviceSessions[idx].loginAt || nowIso) : nowIso
+      };
+      if (status === 'Active' && idx >= 0) {
+        entry.loginCount = (this.state.deviceSessions[idx].loginCount || 1) + 1;
+      } else if (idx >= 0) {
+        entry.loginCount = this.state.deviceSessions[idx].loginCount || 1;
+      } else {
+        entry.loginCount = 1;
+      }
+      if (idx >= 0) this.state.deviceSessions[idx] = entry;
+      else this.state.deviceSessions.unshift(entry);
+      this.saveState();
+      return entry;
+    }
+
+    async sendLoginEmailAlert(sessionEntry) {
+      try {
+        const raw = localStorage.getItem(AUTH_CONFIG.alertCfgKey);
+        if (!raw) return;
+        const cfg = JSON.parse(raw);
+        if (!cfg || !cfg.enabled || !cfg.webhookUrl) return;
+        const whenStr = new Date().toLocaleString('en-IN');
+        const payload = {
+          email: cfg.recipientEmail || '',
+          _subject: `GTCO Stock Tracker Login Alert: ${sessionEntry.deviceName}`,
+          subject: `GTCO Stock Tracker Login Alert: ${sessionEntry.deviceName}`,
+          message: `New login on GTCO Stock Tracker\nDevice: ${sessionEntry.deviceName} (${sessionEntry.platform})\nTime: ${whenStr}\nBrowser: ${sessionEntry.userAgent}`
+        };
+        await fetch(cfg.webhookUrl.trim(), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) { /* silent fail so login never blocks */ }
+    }
+
+    saveHealthAlertSettings(e) {
+      if (e) e.preventDefault();
+      const enabled = Boolean(document.getElementById('health-alert-enabled')?.checked);
+      const recipientEmail = (document.getElementById('health-alert-email')?.value || '').trim();
+      const webhookUrl = (document.getElementById('health-alert-webhook')?.value || '').trim();
+      localStorage.setItem(AUTH_CONFIG.alertCfgKey, JSON.stringify({ enabled, recipientEmail, webhookUrl }));
+      this.showToast('Login Email Alert settings saved.');
+      this.renderHealthView();
+    }
+
+    clearDeviceSessions() {
+      this.state.deviceSessions = [];
+      this.recordDeviceSession('Active');
+      this.renderHealthView();
+      this.showToast('Cleared old device sessions.');
+    }
+
+    renderHealthView() {
+      const tbody = document.getElementById('health-devices-body');
+      const countEl = document.getElementById('health-active-count');
+      const totalEl = document.getElementById('health-total-count');
+      const sessions = this.state.deviceSessions || [];
+      const activeCount = sessions.filter(s => s.status === 'Active').length;
+      if (countEl) countEl.textContent = String(activeCount);
+      if (totalEl) totalEl.textContent = String(sessions.length);
+
+      try {
+        const raw = localStorage.getItem(AUTH_CONFIG.alertCfgKey);
+        if (raw) {
+          const cfg = JSON.parse(raw);
+          const enEl = document.getElementById('health-alert-enabled');
+          const emEl = document.getElementById('health-alert-email');
+          const whEl = document.getElementById('health-alert-webhook');
+          if (enEl) enEl.checked = Boolean(cfg.enabled);
+          if (emEl && !emEl.value) emEl.value = cfg.recipientEmail || '';
+          if (whEl && !whEl.value) whEl.value = cfg.webhookUrl || '';
+        }
+      } catch (e) {}
+
+      if (!tbody) return;
+      if (sessions.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="text-center py-6 text-slate-400 text-xs">No device login history recorded yet.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = sessions.map(s => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-3 px-4 font-bold text-slate-900">${this.escape(s.deviceName)} <span class="text-[10px] text-slate-500">(${this.escape(s.platform)})</span></td>
+          <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${s.status === 'Active' ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">${this.escape(s.status)}</span></td>
+          <td class="py-3 px-4 text-xs font-mono text-slate-600">${this.formatDateTime(s.loginAt)}</td>
+          <td class="py-3 px-4 text-xs font-mono text-slate-600">${this.formatDateTime(s.lastActiveAt)}</td>
+          <td class="py-3 px-4 text-xs font-mono font-bold text-slate-700">${s.loginCount || 1}</td>
+        </tr>
+      `).join('');
+    }
+
+    async handleLogin(e) {
       if (e) e.preventDefault();
       const userEl = document.getElementById('login-username');
       const passEl = document.getElementById('login-password');
@@ -574,13 +699,17 @@
 
       const user = userEl ? userEl.value.trim() : '';
       const pass = passEl ? passEl.value.trim() : '';
+      const expectedHash = localStorage.getItem(AUTH_CONFIG.customHashKey) || AUTH_CONFIG.passwordHash;
+      const enteredHash = await this.sha256Hex(pass);
 
-      if (user.toUpperCase() === AUTH_CONFIG.username.toUpperCase() && pass === AUTH_CONFIG.password) {
+      if (user.toUpperCase() === AUTH_CONFIG.username.toUpperCase() && enteredHash === expectedHash) {
         localStorage.setItem(AUTH_CONFIG.storageKey, 'true');
         this.isAuthenticated = true;
         if (errEl) errEl.classList.add('hidden');
         this.showAppShell();
         this.init();
+        const sessionEntry = this.recordDeviceSession('Active');
+        this.sendLoginEmailAlert(sessionEntry);
       } else {
         if (errEl) {
           errEl.classList.remove('hidden');
@@ -595,6 +724,7 @@
     }
 
     logout() {
+      this.recordDeviceSession('Logged Out');
       localStorage.removeItem(AUTH_CONFIG.storageKey);
       this.isAuthenticated = false;
       this.showLoginView();
@@ -4605,6 +4735,7 @@
       this.renderKPIs();
       this.renderInwardTable();
       this.renderShopStockView();
+      this.renderHealthView();
       this.renderTransfersView();
       this.renderOutwardTable();
       this.renderSalesTable();

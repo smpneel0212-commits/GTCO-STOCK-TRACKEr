@@ -1,18 +1,4 @@
-# Operating System Files
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# Editor directories and files
-.idea/
-.vscode/
-*.swp
-*.swo
-
-# Node / Build artifacts (if extended)
-node_modules/
-dist/
-build/
-*.log
 .env
 .env.local
+.env.*.local
+node_modules/
