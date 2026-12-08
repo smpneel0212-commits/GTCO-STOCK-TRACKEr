@@ -84,6 +84,7 @@
       if (!state.stockTransfers) state.stockTransfers = [];
       if (!state.looseConversions) state.looseConversions = [];
       if (!state.shopStockLots) state.shopStockLots = [];
+      if (!state.loosePurchases) state.loosePurchases = [];
       if (!state.sales) state.sales = [];
       if (!state.masters) state.masters = {};
       if (!state.masters.farmers) state.masters.farmers = [];
@@ -1245,6 +1246,16 @@
         }
       });
 
+      // Sum direct loose purchases (small farmers / hamals selling 10-49 kg loose)
+      (this.state.loosePurchases || []).forEach(lp => {
+        if ((lp.kg || 0) > 0) {
+          if (!pool[lp.commodityId]) {
+            pool[lp.commodityId] = { commodityId: lp.commodityId, totalCollectedKg: 0, totalConvertedKg: 0 };
+          }
+          pool[lp.commodityId].totalCollectedKg += parseFloat(lp.kg) || 0;
+        }
+      });
+
       // Subtract conversions into 50 kg bags
       (this.state.looseConversions || []).forEach(conv => {
         if (!pool[conv.commodityId]) {
@@ -1391,12 +1402,29 @@
       const marketWrap = document.getElementById('inward-market-wrap');
       const farmerEl = document.getElementById('inward-farmer');
       const marketEl = document.getElementById('inward-purchase-source');
+      const bagsWrap = document.getElementById('inward-bags-wrap');
+      const looseKgWrap = document.getElementById('inward-loose-kg-wrap');
+      const bagsEl = document.getElementById('inward-bags');
+      const looseKgEl = document.getElementById('inward-loose-kg');
 
-      const isMarket = sourceType === 'market';
-      if (farmerWrap) farmerWrap.classList.toggle('hidden', isMarket);
-      if (marketWrap) marketWrap.classList.toggle('hidden', !isMarket);
-      if (farmerEl) farmerEl.required = !isMarket;
-      if (marketEl) marketEl.required = isMarket;
+      const isFarmer = sourceType === 'farmer';
+      const isLooseBuy = sourceType === 'loose_buy';
+      if (farmerWrap) farmerWrap.classList.toggle('hidden', !isFarmer);
+      if (marketWrap) marketWrap.classList.toggle('hidden', isFarmer);
+      if (farmerEl) farmerEl.required = isFarmer;
+      if (marketEl) marketEl.required = !isFarmer;
+
+      if (bagsWrap) bagsWrap.classList.toggle('hidden', isLooseBuy);
+      if (looseKgWrap) looseKgWrap.classList.toggle('hidden', !isLooseBuy);
+      if (bagsEl) bagsEl.required = !isLooseBuy;
+      if (looseKgEl) looseKgEl.required = isLooseBuy;
+
+      if (isLooseBuy) {
+        const previewEl = document.getElementById('inward-lot-preview');
+        if (previewEl) previewEl.value = 'LOOSE POOL (kg)';
+      } else {
+        this.updateInwardLotPreview();
+      }
     }
 
     openNewInwardModal() {
@@ -1414,12 +1442,47 @@
       const currentShopId = document.getElementById('inward-shop').value;
       const sourceType = document.getElementById('inward-source-type').value || 'farmer';
       const farmerId = sourceType === 'farmer' ? document.getElementById('inward-farmer').value : '';
-      const purchaseSource = sourceType === 'market' ? document.getElementById('inward-purchase-source').value.trim() : '';
-      const purchaseRatePerQtl = sourceType === 'market' ? (parseFloat(document.getElementById('inward-purchase-rate').value) || 0) : 0;
+      const purchaseSource = sourceType !== 'farmer' ? document.getElementById('inward-purchase-source').value.trim() : '';
+      const purchaseRatePerQtl = sourceType !== 'farmer' ? (parseFloat(document.getElementById('inward-purchase-rate').value) || 0) : 0;
       const commodityId = document.getElementById('inward-commodity').value;
-      const unweighedBags = parseFloat(document.getElementById('inward-bags').value);
       const arrivalDateTime = document.getElementById('inward-datetime').value;
       const locationId = document.getElementById('inward-location').value;
+
+      if (sourceType === 'loose_buy') {
+        const looseKg = parseFloat(document.getElementById('inward-loose-kg').value);
+        if (!currentShopId || !commodityId || !locationId || isNaN(looseKg) || looseKg <= 0) {
+          alert('Please fill Shop, Commodity, Location, and Loose Weight (kg) properly.');
+          return;
+        }
+        if (!purchaseSource) {
+          alert('Please enter who sold the loose stock (e.g., Hamal / Small Farmer).');
+          return;
+        }
+        if (!this.state.loosePurchases) this.state.loosePurchases = [];
+        this.state.loosePurchases.unshift({
+          id: this.generateId('lp'),
+          dateTime: arrivalDateTime,
+          shopId: currentShopId,
+          locationId,
+          commodityId,
+          sellerName: purchaseSource,
+          kg: this.round2(looseKg),
+          ratePerQtl: purchaseRatePerQtl,
+          totalAmount: purchaseRatePerQtl > 0 ? this.round2((looseKg / 100) * purchaseRatePerQtl) : 0
+        });
+        this.saveState();
+        this.closeModal('modal-inward');
+        document.getElementById('form-inward').reset();
+        const sourceEl = document.getElementById('inward-source-type');
+        if (sourceEl) sourceEl.value = 'farmer';
+        this.toggleInwardSourceFields();
+        this.renderAll();
+        this.navigate('shop');
+        this.showToast(`Added ${looseKg} kg loose stock from ${purchaseSource} to Shop Loose Pool.`);
+        return;
+      }
+
+      const unweighedBags = parseFloat(document.getElementById('inward-bags').value);
 
       if (!currentShopId || !commodityId || !locationId || isNaN(unweighedBags) || unweighedBags <= 0) {
         alert('Please fill all mandatory fields properly.');
@@ -2655,19 +2718,29 @@
         shopLotId
       });
 
-      this.state.shopStockLots.unshift({
-        id: shopLotRecordId,
-        shopLotId,
-        dateTime: now,
-        shopId: defaultShopId,
+      // Add converted 50 kg bags directly into Shop Floor / Weighed (Not Sold) in inwardLots
+      // so they appear in Not Sold in Shop Stock and can be sold or transferred as bags.
+      this.state.inwardLots.unshift({
+        lotId: shopLotId,
         originShopId: defaultShopId,
-        locationId,
+        currentShopId: defaultShopId,
+        sourceType: 'market',
+        farmerId: '',
+        purchaseSource: 'Shop Owner (Converted Loose)',
+        purchaseRatePerQtl: 0,
         commodityId,
-        bags: bagsToConvert,
-        bagSizeKg: unitKg,
-        initialWeighedNetKg: kgUsed,
-        totalKg: kgUsed,
+        unweighedBags: bagsToConvert,
+        arrivalDateTime: now,
+        locationId,
         status: 'Weighed (Not Sold)',
+        weighedBags: bagsToConvert,
+        weighUnitKg: unitKg,
+        initialWeighedNetKg: kgUsed,
+        currentNetKg: kgUsed,
+        weighedRatePerQtl: 0,
+        residualLooseKg: 0,
+        weighedDateTime: now,
+        convertedFromLoose: true,
         buyerId: '',
         billNumber: '',
         ratePerQtl: 0,
@@ -2676,13 +2749,15 @@
         movementHistory: [{
           id: this.generateId('mv'),
           dateTime: now,
-          action: 'Converted 50kg Loose',
+          action: 'Converted Loose to 50kg Bags',
           fromShopId: '',
           fromLocationId: '',
           toShopId: defaultShopId,
           toLocationId: locationId,
           bags: bagsToConvert,
-          reason: `Converted ${kgUsed} kg Shop Owner loose stock into ${bagsToConvert} × 50 kg bags (@ ${unitKg} kg net/bag)`
+          reason: `Converted ${kgUsed} kg Shop Owner loose stock into ${bagsToConvert} × 50 kg bags (@ ${unitKg} kg net/bag)`,
+          vehicleNo: '',
+          notes: ''
         }]
       });
 
