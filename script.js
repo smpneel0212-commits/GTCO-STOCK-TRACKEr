@@ -1240,9 +1240,12 @@
       this.state.inwardLots.forEach(lot => {
         if ((lot.status === 'Weighed (Not Sold)' || lot.status === 'Sold') && (lot.residualLooseKg || 0) > 0) {
           if (!pool[lot.commodityId]) {
-            pool[lot.commodityId] = { commodityId: lot.commodityId, totalCollectedKg: 0, totalConvertedKg: 0 };
+            pool[lot.commodityId] = { commodityId: lot.commodityId, totalCollectedKg: 0, totalConvertedKg: 0, shopKg: {} };
           }
-          pool[lot.commodityId].totalCollectedKg += parseFloat(lot.residualLooseKg) || 0;
+          const kg = parseFloat(lot.residualLooseKg) || 0;
+          const sId = lot.currentShopId || lot.originShopId || 'shop_mc';
+          pool[lot.commodityId].totalCollectedKg += kg;
+          pool[lot.commodityId].shopKg[sId] = (pool[lot.commodityId].shopKg[sId] || 0) + kg;
         }
       });
 
@@ -1250,16 +1253,19 @@
       (this.state.loosePurchases || []).forEach(lp => {
         if ((lp.kg || 0) > 0) {
           if (!pool[lp.commodityId]) {
-            pool[lp.commodityId] = { commodityId: lp.commodityId, totalCollectedKg: 0, totalConvertedKg: 0 };
+            pool[lp.commodityId] = { commodityId: lp.commodityId, totalCollectedKg: 0, totalConvertedKg: 0, shopKg: {} };
           }
-          pool[lp.commodityId].totalCollectedKg += parseFloat(lp.kg) || 0;
+          const kg = parseFloat(lp.kg) || 0;
+          const sId = lp.shopId || 'shop_mc';
+          pool[lp.commodityId].totalCollectedKg += kg;
+          pool[lp.commodityId].shopKg[sId] = (pool[lp.commodityId].shopKg[sId] || 0) + kg;
         }
       });
 
       // Subtract conversions into 50 kg bags
       (this.state.looseConversions || []).forEach(conv => {
         if (!pool[conv.commodityId]) {
-          pool[conv.commodityId] = { commodityId: conv.commodityId, totalCollectedKg: 0, totalConvertedKg: 0 };
+          pool[conv.commodityId] = { commodityId: conv.commodityId, totalCollectedKg: 0, totalConvertedKg: 0, shopKg: {} };
         }
         pool[conv.commodityId].totalConvertedKg += parseFloat(conv.kgUsed) || 0;
       });
@@ -1272,6 +1278,8 @@
         entry.targetUnitKg = targetUnitKg;
         entry.convertible50KgBags = Math.floor((entry.availableKg + 1e-9) / targetUnitKg);
         entry.remainingAfterConvKg = Math.max(0, Math.round((entry.availableKg - this.calcNetKg(entry.convertible50KgBags, targetUnitKg)) * 100) / 100);
+        const shopEntries = Object.entries(entry.shopKg || {}).sort((a, b) => b[1] - a[1]);
+        entry.primaryShopId = shopEntries.length > 0 ? shopEntries[0][0] : 'shop_mc';
       });
 
       return pool;
@@ -5025,7 +5033,7 @@
                   <div class="flex flex-wrap items-center gap-2">
                     <label class="text-[11px] font-bold text-slate-600">Pack Into Shop:</label>
                     <select id="conv-shop-select-${entry.commodityId}" class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold bg-white text-slate-800">
-                      ${(this.state.masters.shops || []).map(s => `<option value="${s.id}" ${s.id === (this.filters.shopId || 'shop_mc') ? 'selected' : ''}>${this.escape(s.name)} (${this.escape(s.city)})</option>`).join('')}
+                      ${(this.state.masters.shops || []).map(s => `<option value="${s.id}" ${s.id === (entry.primaryShopId || this.filters.shopId || 'shop_mc') ? 'selected' : ''}>${this.escape(s.name)} (${this.escape(s.city)})</option>`).join('')}
                     </select>
                   </div>
                   <div class="flex flex-wrap items-center justify-between gap-2">
