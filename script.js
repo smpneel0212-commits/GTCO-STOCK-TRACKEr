@@ -134,6 +134,7 @@
       if (!state.outwardDispatches) state.outwardDispatches = [];
       if (!state.stockTransfers) state.stockTransfers = [];
       if (!state.looseConversions) state.looseConversions = [];
+      if (!state.looseBatches) state.looseBatches = [];
       if (!state.shopStockLots) state.shopStockLots = [];
       if (!state.loosePurchases) state.loosePurchases = [];
       if (!state.sales) state.sales = [];
@@ -177,6 +178,31 @@
             reason: l.sourceType === 'market' ? (l.purchaseSource || 'Own Market Purchase') : 'Farmer Inward',
             vehicleNo: '',
             notes: ''
+          }];
+        }
+      });
+
+      state.looseBatches.forEach(b => {
+        if (!b.id) b.id = this.generateId('lbatch');
+        b.bagSizeKg = parseFloat(b.bagSizeKg) || 50;
+        b.bags = parseInt(b.bags, 10) || 0;
+        if (b.originalBags === undefined) b.originalBags = b.bags;
+        b.totalKg = b.bags > 0 ? (parseFloat(b.totalKg) || this.calcNetKg(b.bags, b.bagSizeKg)) : 0;
+        if (b.originalKg === undefined) b.originalKg = this.calcNetKg(b.originalBags, b.bagSizeKg);
+        if (!b.status) b.status = b.bags > 0 ? 'In Loose Pool' : 'Transferred to Floor';
+        if (!Array.isArray(b.movementHistory) || b.movementHistory.length === 0) {
+          b.movementHistory = [{
+            id: `mv_init_${b.id}`,
+            dateTime: b.dateTime || '',
+            action: 'Converted Loose to Batch',
+            fromShopId: '',
+            fromLocationId: '',
+            toShopId: 'SHOP_LOOSE_POOL',
+            toLocationId: '',
+            bags: b.originalBags || b.bags || 0,
+            reason: `Converted ${b.originalKg || b.totalKg} kg Shop Owner loose stock into ${b.originalBags || b.bags} × ${b.bagSizeKg} kg bag(s)`,
+            vehicleNo: '',
+            notes: b.notes || ''
           }];
         }
       });
@@ -283,6 +309,8 @@
         stockTransfers: [],
         sales: [],
         looseConversions: [],
+        looseBatches: [],
+        loosePurchases: [],
         shopStockLots: [],
         masters: preservedMasters || {
           farmers: [],
@@ -356,6 +384,8 @@
       this.state.stockTransfers = [];
       this.state.sales = [];
       this.state.looseConversions = [];
+      this.state.looseBatches = [];
+      this.state.loosePurchases = [];
       this.state.shopStockLots = [];
       this.saveState();
       this.renderAll();
@@ -1220,18 +1250,54 @@
       return `${prefix}${(maxNum + 1).toString().padStart(2, '0')}`;
     }
 
+    isLotCodeTaken(code, options = {}) {
+      const clean = String(code || '').trim().toLowerCase();
+      if (!clean) return false;
+      const inInward = (this.state.inwardLots || []).some(l =>
+        (!options.ignoreInwardLotId || l.lotId !== options.ignoreInwardLotId) &&
+        String(l.lotId || '').trim().toLowerCase() === clean
+      );
+      if (inInward) return true;
+      const inShopLots = (this.state.shopStockLots || []).some(sl =>
+        (!options.ignoreShopLotId || sl.id !== options.ignoreShopLotId) &&
+        String(sl.shopLotId || '').trim().toLowerCase() === clean
+      );
+      if (inShopLots) return true;
+      const inBatches = (this.state.looseBatches || []).some(b =>
+        (!options.ignoreBatchId || b.id !== options.ignoreBatchId) &&
+        String(b.batchNumber || '').trim().toLowerCase() === clean
+      );
+      return inBatches;
+    }
+
+    getUniqueSplitLotId(baseLotId, tag = 'T') {
+      const cleanBase = String(baseLotId || 'LOT').replace(/-(?:T|S|F)\d+$/, '');
+      let n = 1;
+      while (this.isLotCodeTaken(`${cleanBase}-${tag}${n}`)) {
+        n++;
+      }
+      return `${cleanBase}-${tag}${n}`;
+    }
+
     getNextShopLotId(commodityId) {
       const comm = this.state.masters.commodities.find(c => c.id === commodityId);
       const code = comm && comm.code ? comm.code : 'GEN';
       const prefix = `SL-${code}-`;
       let maxNum = 0;
-      (this.state.shopStockLots || []).forEach(sl => {
-        if (sl.shopLotId && sl.shopLotId.startsWith(prefix)) {
-          const num = parseInt(sl.shopLotId.slice(prefix.length), 10);
+      const scanCode = (val) => {
+        if (val && val.startsWith(prefix)) {
+          const num = parseInt(val.slice(prefix.length), 10);
           if (!isNaN(num) && num > maxNum) maxNum = num;
         }
-      });
-      return `${prefix}${(maxNum + 1).toString().padStart(2, '0')}`;
+      };
+      (this.state.shopStockLots || []).forEach(sl => scanCode(sl.shopLotId));
+      (this.state.looseBatches || []).forEach(b => scanCode(b.batchNumber));
+      (this.state.inwardLots || []).forEach(l => scanCode(l.lotId));
+      let nextNum = maxNum + 1;
+      while (this.isLotCodeTaken(`${prefix}${nextNum.toString().padStart(2, '0')}`)) {
+        nextNum++;
+      }
+      return `${prefix}${nextNum.toString().padStart(2, '0')}`;
     }
 
     getNextGatePassNumber() {
@@ -1270,6 +1336,15 @@
     }
 
     getShop(shopId) {
+      if (shopId === 'SHOP_LOOSE_POOL') {
+        return {
+          id: 'SHOP_LOOSE_POOL',
+          name: 'Shop Owner Loose Pool',
+          city: 'Loose Pool',
+          shortName: 'Loose Pool',
+          type: 'Pool'
+        };
+      }
       return (this.state.masters.shops || []).find(s => s.id === shopId) || {
         id: shopId || '',
         name: 'MC Patil Traders',
@@ -1282,7 +1357,9 @@
     getShopBadgeHtml(shopId, originShopId = '') {
       const shop = this.getShop(shopId);
       let cls = 'bg-emerald-50 text-emerald-800 border-emerald-200';
-      if (shop.id === 'shop_pc' || /kalaburagi|gulbarga/i.test(shop.city || shop.name)) {
+      if (shop.id === 'SHOP_LOOSE_POOL' || shop.type === 'Pool') {
+        cls = 'bg-purple-50 text-purple-900 border-purple-200';
+      } else if (shop.id === 'shop_pc' || /kalaburagi|gulbarga/i.test(shop.city || shop.name)) {
         cls = 'bg-indigo-50 text-indigo-800 border-indigo-200';
       } else if (shop.type === 'Godown' || shop.type === 'Warehouse' || /godown|warehouse/i.test(shop.name)) {
         cls = 'bg-amber-50 text-amber-800 border-amber-200';
@@ -1410,53 +1487,74 @@
       return Math.max(0, baseBags - this.getLotOutwardBags(lotId));
     }
 
-    // Shop Owner Loose Stock Summary per Commodity (in kgs -> 50 kg bags at 49/48.5/50 kg net)
+    // Shop Owner Loose Stock Summary per Commodity (in kgs -> custom or standard weight bags)
     getLoosePoolByCommodity() {
       const pool = {};
       const prefs = this.looseConvUnitPrefs || {};
+      const ensurePoolEntry = (cid) => {
+        if (!pool[cid]) {
+          pool[cid] = {
+            commodityId: cid,
+            totalCollectedKg: 0,
+            totalConvertedKg: 0,
+            inPoolBatchKg: 0,
+            inPoolBatchBags: 0,
+            inPoolBatchCount: 0,
+            shopKg: {}
+          };
+        }
+        return pool[cid];
+      };
 
-      // Sum residual loose from all weighed/sold farmer lots (credited to Shop Owner)
+      // Sum residual loose from all inward/weighed lots (credited to Shop Owner)
       this.state.inwardLots.forEach(lot => {
-        if ((lot.status === 'Weighed (Not Sold)' || lot.status === 'Sold') && (lot.residualLooseKg || 0) > 0) {
-          if (!pool[lot.commodityId]) {
-            pool[lot.commodityId] = { commodityId: lot.commodityId, totalCollectedKg: 0, totalConvertedKg: 0, shopKg: {} };
-          }
-          const kg = parseFloat(lot.residualLooseKg) || 0;
+        const kg = parseFloat(lot.residualLooseKg) || 0;
+        if (kg > 0) {
+          const entry = ensurePoolEntry(lot.commodityId);
           const sId = lot.currentShopId || lot.originShopId || 'shop_mc';
-          pool[lot.commodityId].totalCollectedKg += kg;
-          pool[lot.commodityId].shopKg[sId] = (pool[lot.commodityId].shopKg[sId] || 0) + kg;
+          entry.totalCollectedKg += kg;
+          entry.shopKg[sId] = (entry.shopKg[sId] || 0) + kg;
         }
       });
 
-      // Sum direct loose purchases (small farmers / hamals selling 10-49 kg loose)
+      // Sum direct loose purchases (small farmers / hamals selling loose kg)
       (this.state.loosePurchases || []).forEach(lp => {
-        if ((lp.kg || 0) > 0) {
-          if (!pool[lp.commodityId]) {
-            pool[lp.commodityId] = { commodityId: lp.commodityId, totalCollectedKg: 0, totalConvertedKg: 0, shopKg: {} };
-          }
-          const kg = parseFloat(lp.kg) || 0;
+        const kg = parseFloat(lp.kg) || 0;
+        if (kg > 0) {
+          const entry = ensurePoolEntry(lp.commodityId);
           const sId = lp.shopId || 'shop_mc';
-          pool[lp.commodityId].totalCollectedKg += kg;
-          pool[lp.commodityId].shopKg[sId] = (pool[lp.commodityId].shopKg[sId] || 0) + kg;
+          entry.totalCollectedKg += kg;
+          entry.shopKg[sId] = (entry.shopKg[sId] || 0) + kg;
         }
       });
 
-      // Subtract conversions into 50 kg bags
+      // Subtract conversions into bag batches / shop lots
       (this.state.looseConversions || []).forEach(conv => {
-        if (!pool[conv.commodityId]) {
-          pool[conv.commodityId] = { commodityId: conv.commodityId, totalCollectedKg: 0, totalConvertedKg: 0, shopKg: {} };
+        const entry = ensurePoolEntry(conv.commodityId);
+        entry.totalConvertedKg += parseFloat(conv.kgUsed) || 0;
+      });
+
+      // Sum converted batches still held in Shop Owner Loose Pool (not moved to any shop floor yet)
+      (this.state.looseBatches || []).forEach(b => {
+        if ((b.bags || 0) > 0) {
+          const entry = ensurePoolEntry(b.commodityId);
+          const bKg = parseFloat(b.totalKg) > 0 ? parseFloat(b.totalKg) : this.calcNetKg(b.bags, b.bagSizeKg || 50);
+          entry.inPoolBatchKg += bKg;
+          entry.inPoolBatchBags += parseInt(b.bags, 10) || 0;
+          entry.inPoolBatchCount += 1;
         }
-        pool[conv.commodityId].totalConvertedKg += parseFloat(conv.kgUsed) || 0;
       });
 
       Object.values(pool).forEach(entry => {
         const targetUnitKg = parseFloat(prefs[entry.commodityId]) || 49;
-        entry.totalCollectedKg = Math.round(entry.totalCollectedKg * 100) / 100;
-        entry.totalConvertedKg = Math.round(entry.totalConvertedKg * 100) / 100;
-        entry.availableKg = Math.max(0, Math.round((entry.totalCollectedKg - entry.totalConvertedKg) * 100) / 100);
+        entry.totalCollectedKg = this.round2(entry.totalCollectedKg);
+        entry.totalConvertedKg = this.round2(entry.totalConvertedKg);
+        entry.inPoolBatchKg = this.round2(entry.inPoolBatchKg);
+        entry.movedToFloorKg = Math.max(0, this.round2(entry.totalConvertedKg - entry.inPoolBatchKg));
+        entry.availableKg = Math.max(0, this.round2(entry.totalCollectedKg - entry.totalConvertedKg));
         entry.targetUnitKg = targetUnitKg;
-        entry.convertible50KgBags = Math.floor((entry.availableKg + 1e-9) / targetUnitKg);
-        entry.remainingAfterConvKg = Math.max(0, Math.round((entry.availableKg - this.calcNetKg(entry.convertible50KgBags, targetUnitKg)) * 100) / 100);
+        entry.convertible50KgBags = targetUnitKg > 0 ? Math.floor((entry.availableKg + 1e-9) / targetUnitKg) : 0;
+        entry.remainingAfterConvKg = Math.max(0, this.round2(entry.availableKg - this.calcNetKg(entry.convertible50KgBags, targetUnitKg)));
         const shopEntries = Object.entries(entry.shopKg || {}).sort((a, b) => b[1] - a[1]);
         entry.primaryShopId = shopEntries.length > 0 ? shopEntries[0][0] : 'shop_mc';
       });
@@ -1464,23 +1562,137 @@
       return pool;
     }
 
-    refreshLooseCardPreview(commodityId) {
+    getSelectedLooseUnitKg(commodityId) {
+      const sel = document.getElementById(`conv-unit-select-${commodityId}`);
+      if (!this.looseConvUnitPrefs) this.looseConvUnitPrefs = {};
+      if (sel) {
+        if (sel.value === 'custom') {
+          const customEl = document.getElementById(`conv-custom-unit-${commodityId}`);
+          const customVal = customEl ? parseFloat(customEl.value) : NaN;
+          return !isNaN(customVal) && customVal > 0 ? customVal : 0;
+        }
+        return parseFloat(sel.value) || 49;
+      }
+      return parseFloat(this.looseConvUnitPrefs[commodityId]) || 49;
+    }
+
+    handleLooseUnitSelectChange(commodityId) {
       const sel = document.getElementById(`conv-unit-select-${commodityId}`);
       if (!sel) return;
       if (!this.looseConvUnitPrefs) this.looseConvUnitPrefs = {};
-      if (sel.value === 'custom') {
+      if (!this.looseConvCustomMode) this.looseConvCustomMode = {};
+
+      const isCustom = sel.value === 'custom';
+      this.looseConvCustomMode[commodityId] = isCustom;
+      const customWrap = document.getElementById(`conv-custom-unit-wrap-${commodityId}`);
+      if (customWrap) customWrap.classList.toggle('hidden', !isCustom);
+
+      if (isCustom) {
         const customEl = document.getElementById(`conv-custom-unit-${commodityId}`);
-        const customVal = customEl ? (parseFloat(customEl.value) || 25) : 25;
-        this.looseConvUnitPrefs[commodityId] = customVal;
-        this.looseConvCustomMode = this.looseConvCustomMode || {};
-        this.looseConvCustomMode[commodityId] = true;
+        if (customEl && (!customEl.value || parseFloat(customEl.value) <= 0)) {
+          customEl.value = this.looseConvUnitPrefs[commodityId] && this.looseConvUnitPrefs[commodityId] !== 49 && this.looseConvUnitPrefs[commodityId] !== 48.5
+            ? this.looseConvUnitPrefs[commodityId]
+            : 25;
+        }
+        const val = customEl ? parseFloat(customEl.value) : 25;
+        if (val > 0) this.looseConvUnitPrefs[commodityId] = val;
+        if (customEl) setTimeout(() => customEl.focus(), 10);
       } else {
         this.looseConvUnitPrefs[commodityId] = parseFloat(sel.value) || 49;
-        if (this.looseConvCustomMode) this.looseConvCustomMode[commodityId] = false;
       }
+
+      const pool = this.getLoosePoolByCommodity()[commodityId];
+      const unitKg = this.getSelectedLooseUnitKg(commodityId);
+      const bagsInput = document.getElementById(`conv-bags-input-${commodityId}`);
+      if (bagsInput && pool && unitKg > 0) {
+        const maxBags = Math.floor((pool.availableKg + 1e-9) / unitKg);
+        bagsInput.value = Math.max(1, maxBags);
+      }
+      this.updateLooseConvPreview(commodityId);
       this.renderKPIs();
-      this.renderShopStockView();
-      this.initLucide();
+    }
+
+    handleLooseCustomUnitInput(commodityId) {
+      if (!this.looseConvUnitPrefs) this.looseConvUnitPrefs = {};
+      if (!this.looseConvCustomMode) this.looseConvCustomMode = {};
+      this.looseConvCustomMode[commodityId] = true;
+      const unitKg = this.getSelectedLooseUnitKg(commodityId);
+      if (unitKg > 0) {
+        this.looseConvUnitPrefs[commodityId] = unitKg;
+        const pool = this.getLoosePoolByCommodity()[commodityId];
+        const bagsInput = document.getElementById(`conv-bags-input-${commodityId}`);
+        if (bagsInput && pool) {
+          const maxBags = Math.floor((pool.availableKg + 1e-9) / unitKg);
+          if (maxBags >= 1) bagsInput.value = maxBags;
+        }
+      }
+      this.updateLooseConvPreview(commodityId);
+      this.renderKPIs();
+    }
+
+    fillMaxLooseBags(commodityId) {
+      const pool = this.getLoosePoolByCommodity()[commodityId];
+      const unitKg = this.getSelectedLooseUnitKg(commodityId);
+      const bagsInput = document.getElementById(`conv-bags-input-${commodityId}`);
+      if (!pool || !bagsInput) return;
+      if (!unitKg || unitKg <= 0) {
+        alert('Enter a valid bag weight (kg) first.');
+        return;
+      }
+      const maxBags = Math.floor((pool.availableKg + 1e-9) / unitKg);
+      if (maxBags < 1) {
+        alert(`Available loose stock is ${pool.availableKg} kg, which is less than 1 × ${unitKg} kg bag. Enter a smaller custom weight (≤ ${pool.availableKg} kg).`);
+        return;
+      }
+      bagsInput.value = maxBags;
+      this.updateLooseConvPreview(commodityId);
+    }
+
+    updateLooseConvPreview(commodityId) {
+      const pool = this.getLoosePoolByCommodity()[commodityId];
+      const previewEl = document.getElementById(`conv-live-preview-${commodityId}`);
+      const pillEl = document.getElementById(`conv-convertible-pill-${commodityId}`);
+      const batchInput = document.getElementById(`conv-batch-id-${commodityId}`);
+      const bagsInput = document.getElementById(`conv-bags-input-${commodityId}`);
+      if (!pool || !previewEl) return;
+
+      const unitKg = this.getSelectedLooseUnitKg(commodityId);
+      const bags = bagsInput ? (parseInt(bagsInput.value, 10) || 0) : 0;
+      const batchCode = ((batchInput && batchInput.value) || '').trim().toUpperCase() || 'BATCH';
+
+      if (!unitKg || unitKg <= 0) {
+        if (pillEl) pillEl.textContent = `Enter valid kg/bag`;
+        previewEl.textContent = 'Enter a valid weight per bag (kg) above 0.';
+        previewEl.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800';
+        return;
+      }
+
+      const maxBags = Math.floor((pool.availableKg + 1e-9) / unitKg);
+      const remAfterMax = Math.max(0, this.round2(pool.availableKg - this.calcNetKg(maxBags, unitKg)));
+      if (pillEl) {
+        pillEl.textContent = `${maxBags} Bag(s) @ ${unitKg}kg (+${remAfterMax}kg)`;
+      }
+
+      if (bags <= 0) {
+        previewEl.textContent = 'Enter at least 1 bag to convert.';
+        previewEl.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800';
+        return;
+      }
+
+      const kgUsed = this.calcNetKg(bags, unitKg);
+      if (kgUsed > pool.availableKg + 1e-6) {
+        previewEl.textContent = `Cannot pack ${bags} × ${unitKg} kg = ${kgUsed} kg (only ${pool.availableKg} kg unconverted available). Reduce bags or bag weight.`;
+        previewEl.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800';
+        return;
+      }
+
+      const remKg = Math.max(0, this.round2(pool.availableKg - kgUsed));
+      previewEl.textContent = `Batch ${batchCode}: ${bags} Bag(s) × ${unitKg} kg = ${kgUsed} kg → Stays in Loose Pool • Remaining Loose: ${remKg} kg`;
+      previewEl.className = 'text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900';
+    }
+
+    refreshLooseCardPreview(commodityId) {
+      this.handleLooseUnitSelectChange(commodityId);
     }
 
     // -------------------------------------------------------------
@@ -1673,7 +1885,7 @@
         if (sourceEl) sourceEl.value = 'farmer';
         this.toggleInwardSourceFields();
         this.renderAll();
-        this.navigate('shop');
+        this.navigate('shopstock');
         this.showToast(`Added ${looseKg} kg loose stock from ${purchaseSource} to Shop Loose Pool.`);
         return;
       }
@@ -1698,10 +1910,9 @@
       const lotId = (rawCustomLot && rawCustomLot !== 'Select Commodity')
         ? rawCustomLot.toUpperCase()
         : this.getNextLotId(commodityId);
-      const lotExists = this.state.inwardLots.some(l => String(l.lotId || '').toLowerCase() === lotId.toLowerCase()) ||
-        (this.state.shopStockLots || []).some(s => String(s.shopLotId || '').toLowerCase() === lotId.toLowerCase());
+      const lotExists = this.isLotCodeTaken(lotId);
       if (lotExists) {
-        alert(`Lot ID "${lotId}" already exists (even if sold/moved, Lot IDs cannot be reused). Please enter a unique Lot ID.`);
+        alert(`Lot ID "${lotId}" already exists (even if sold/moved/batched, Lot IDs cannot be reused). Please enter a unique Lot ID.`);
         return;
       }
       const lotRecord = {
@@ -2872,112 +3083,259 @@
     }
 
     // -------------------------------------------------------------
-    // SHOP OWNER LOOSE STOCK CONVERSION TO 50 KG BAGS
+    // SHOP OWNER LOOSE STOCK CONVERSION TO BATCHES (USER-AUTHORIZED)
     // -------------------------------------------------------------
     convertLooseTo50KgBags(commodityId, convertAll = true) {
-      const unitSel = document.getElementById(`conv-unit-select-${commodityId}`);
+      return this.convertLooseToBatch(commodityId, convertAll ? null : false);
+    }
+
+    convertLooseToBatch(commodityId, forceAll = null) {
       if (!this.looseConvUnitPrefs) this.looseConvUnitPrefs = {};
-      let unitKg = parseFloat(this.looseConvUnitPrefs[commodityId]) || 49;
-      if (unitSel) {
-        if (unitSel.value === 'custom') {
-          const customEl = document.getElementById(`conv-custom-unit-${commodityId}`);
-          unitKg = customEl ? (parseFloat(customEl.value) || 0) : 0;
-          if (unitKg <= 0) {
-            alert('Please enter a valid custom bag weight (kg).');
-            return;
-          }
-        } else {
-          unitKg = parseFloat(unitSel.value) || 49;
-        }
+      const unitKg = this.getSelectedLooseUnitKg(commodityId);
+      if (!unitKg || unitKg <= 0) {
+        alert('Please enter a valid weight per bag (kg).');
+        return;
       }
       this.looseConvUnitPrefs[commodityId] = unitKg;
 
       const pool = this.getLoosePoolByCommodity()[commodityId];
-      const maxConvertible = pool ? Math.floor((pool.availableKg + 1e-9) / unitKg) : 0;
-      if (!pool || maxConvertible <= 0) {
-        alert(`Not enough loose stock (need at least ${unitKg} kg net) to pack a 50 kg bag (@ ${unitKg} kg net).`);
+      if (!pool || pool.availableKg <= 0) {
+        alert('No unconverted loose stock available for this commodity.');
         return;
       }
 
-      let bagsToConvert = maxConvertible;
-      if (!convertAll) {
-        const customInput = document.getElementById(`conv-bags-input-${commodityId}`);
-        bagsToConvert = customInput ? parseInt(customInput.value, 10) : maxConvertible;
+      const maxConvertible = Math.floor((pool.availableKg + 1e-9) / unitKg);
+      if (maxConvertible <= 0) {
+        alert(`Unconverted loose stock is ${pool.availableKg} kg, which is less than 1 bag of ${unitKg} kg. Enter a custom bag weight ≤ ${pool.availableKg} kg.`);
+        return;
       }
 
+      const bagsInput = document.getElementById(`conv-bags-input-${commodityId}`);
+      let bagsToConvert = forceAll === true
+        ? maxConvertible
+        : (bagsInput ? parseInt(bagsInput.value, 10) : maxConvertible);
+
       if (isNaN(bagsToConvert) || bagsToConvert <= 0 || bagsToConvert > maxConvertible) {
-        alert(`Please enter between 1 and ${maxConvertible} bags (50 kg @ ${unitKg} kg net each).`);
+        alert(`Please enter between 1 and ${maxConvertible} bag(s) (@ ${unitKg} kg each).`);
         return;
       }
 
       const kgUsed = this.calcNetKg(bagsToConvert, unitKg);
+      if (kgUsed > pool.availableKg + 1e-6) {
+        alert(`Not enough loose stock (${kgUsed} kg needed, ${pool.availableKg} kg available).`);
+        return;
+      }
+
+      const batchInput = document.getElementById(`conv-batch-id-${commodityId}`);
+      const rawBatch = batchInput ? batchInput.value.trim() : '';
+      const batchNumber = (rawBatch || this.getNextShopLotId(commodityId)).toUpperCase();
+      if (this.isLotCodeTaken(batchNumber)) {
+        alert(`Batch / Lot Number "${batchNumber}" already exists. Please enter a unique Batch / Lot Number.`);
+        if (batchInput) batchInput.focus();
+        return;
+      }
+
+      const notesInput = document.getElementById(`conv-notes-${commodityId}`);
+      const notes = notesInput ? notesInput.value.trim() : '';
       const now = this.getLocalDatetimeNow();
-      const shopLotId = this.getNextShopLotId(commodityId);
-      const shopLotRecordId = this.generateId('shoplot');
-      const shopSelect = document.getElementById(`conv-shop-select-${commodityId}`);
-      const defaultShopId = (shopSelect && shopSelect.value) || this.filters.shopId || ((this.state.masters.shops || [])[0] ? this.state.masters.shops[0].id : 'shop_mc');
-      const prefLocId = defaultShopId === 'shop_pc' ? 'loc_pc_floor' : (defaultShopId === 'shop_gd' ? 'loc_main_godown' : 'loc_mc_floor');
-      const locationId = (this.state.masters.locations || []).some(l => l.id === prefLocId)
-        ? prefLocId
-        : ((this.state.masters.locations || [])[0] ? this.state.masters.locations[0].id : '');
+      const batchId = this.generateId('lbatch');
 
       if (!this.state.looseConversions) this.state.looseConversions = [];
+      if (!this.state.looseBatches) this.state.looseBatches = [];
       if (!this.state.shopStockLots) this.state.shopStockLots = [];
 
       this.state.looseConversions.unshift({
         id: this.generateId('conv'),
         dateTime: now,
         commodityId,
-        shopId: defaultShopId,
+        batchId,
+        shopId: 'SHOP_LOOSE_POOL',
         bagsConverted: bagsToConvert,
         bagSizeKg: unitKg,
         kgUsed,
-        shopLotId
+        shopLotId: batchNumber
       });
 
-      // Add converted 50 kg bags directly into Shop Floor / Weighed (Not Sold) in inwardLots
-      // so they appear in Not Sold in Shop Stock and can be sold or transferred as bags.
-      this.state.inwardLots.unshift({
-        lotId: shopLotId,
-        originShopId: defaultShopId,
-        currentShopId: defaultShopId,
-        sourceType: 'market',
-        farmerId: '',
-        purchaseSource: 'Shop Owner (Converted Loose)',
-        purchaseRatePerQtl: 0,
+      this.state.looseBatches.unshift({
+        id: batchId,
+        batchNumber,
+        dateTime: now,
         commodityId,
-        unweighedBags: bagsToConvert,
-        arrivalDateTime: now,
-        locationId,
-        status: 'Weighed (Not Sold)',
-        weighedBags: bagsToConvert,
-        weighUnitKg: unitKg,
-        initialWeighedNetKg: kgUsed,
-        currentNetKg: kgUsed,
-        weighedRatePerQtl: 0,
-        residualLooseKg: 0,
-        weighedDateTime: now,
-        convertedFromLoose: true,
-        buyerId: '',
-        billNumber: '',
-        ratePerQtl: 0,
-        totalBuyerPayable: 0,
-        soldDateTime: '',
+        bags: bagsToConvert,
+        originalBags: bagsToConvert,
+        bagSizeKg: unitKg,
+        totalKg: kgUsed,
+        originalKg: kgUsed,
+        status: 'In Loose Pool',
+        notes,
         movementHistory: [{
           id: this.generateId('mv'),
           dateTime: now,
-          action: 'Converted Loose to 50kg Bags',
+          action: 'Converted Loose to Batch',
           fromShopId: '',
           fromLocationId: '',
-          toShopId: defaultShopId,
-          toLocationId: locationId,
+          toShopId: 'SHOP_LOOSE_POOL',
+          toLocationId: '',
           bags: bagsToConvert,
-          reason: `Converted ${kgUsed} kg Shop Owner loose stock into ${bagsToConvert} × 50 kg bags (@ ${unitKg} kg net/bag)`,
+          reason: `Converted ${kgUsed} kg Shop Owner loose stock into ${bagsToConvert} × ${unitKg} kg bag(s) (Batch ${batchNumber}) — kept in Shop Owner Loose Pool`,
           vehicleNo: '',
-          notes: ''
+          notes
         }]
       });
 
+      this.saveState();
+      this.renderAll();
+      this.showToast(`Created Batch ${batchNumber} (${bagsToConvert} × ${unitKg} kg = ${kgUsed} kg) in Shop Owner Loose Pool.`);
+    }
+
+    openEditLooseBatchModal(batchId) {
+      const batch = (this.state.looseBatches || []).find(b => b.id === batchId);
+      if (!batch || (batch.bags || 0) <= 0) return;
+
+      const comm = this.state.masters.commodities.find(c => c.id === batch.commodityId) || { name: 'Unknown' };
+      const pool = this.getLoosePoolByCommodity()[batch.commodityId];
+      const maxAllowedKg = this.round2((pool ? pool.availableKg : 0) + (batch.totalKg || 0));
+
+      document.getElementById('edit-lbatch-id').value = batch.id;
+      document.getElementById('edit-lbatch-code').value = batch.batchNumber;
+      document.getElementById('edit-lbatch-datetime').value = (batch.dateTime || this.getLocalDatetimeNow()).slice(0, 16);
+      document.getElementById('edit-lbatch-comm').textContent = comm.name;
+      document.getElementById('edit-lbatch-maxkg').textContent = `${maxAllowedKg} kg`;
+      document.getElementById('edit-lbatch-bags').value = batch.bags;
+      document.getElementById('edit-lbatch-bagsize').value = batch.bagSizeKg || 50;
+      document.getElementById('edit-lbatch-notes').value = batch.notes || '';
+      this.activeEditBatchMaxKg = maxAllowedKg;
+
+      this.updateEditLooseBatchPreview();
+      this.openModal('modal-edit-loose-batch');
+    }
+
+    updateEditLooseBatchPreview() {
+      const bags = parseInt(document.getElementById('edit-lbatch-bags').value, 10) || 0;
+      const bagSize = parseFloat(document.getElementById('edit-lbatch-bagsize').value) || 0;
+      const totalKg = this.calcNetKg(bags, bagSize);
+      const maxKg = this.activeEditBatchMaxKg || 0;
+      const el = document.getElementById('edit-lbatch-preview');
+      if (!el) return;
+      if (bags <= 0 || bagSize <= 0) {
+        el.textContent = 'Enter valid bags and weight per bag.';
+        el.className = 'text-xs font-mono font-bold text-center p-2 rounded-xl bg-rose-50 text-rose-800 border border-rose-200';
+      } else if (totalKg > maxKg + 1e-6) {
+        el.textContent = `Total ${totalKg} kg exceeds available pool limit (${maxKg} kg)!`;
+        el.className = 'text-xs font-mono font-bold text-center p-2 rounded-xl bg-rose-50 text-rose-800 border border-rose-200';
+      } else {
+        el.textContent = `Batch Weight: ${bags} × ${bagSize} kg = ${totalKg} kg (Pool remaining after save: ${this.round2(maxKg - totalKg)} kg)`;
+        el.className = 'text-xs font-mono font-bold text-center p-2 rounded-xl bg-purple-50 text-purple-900 border border-purple-200';
+      }
+    }
+
+    handleEditLooseBatchSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-lbatch-id').value;
+      const batch = (this.state.looseBatches || []).find(b => b.id === id);
+      if (!batch) return;
+
+      const oldCode = batch.batchNumber;
+      const newCode = document.getElementById('edit-lbatch-code').value.trim().toUpperCase();
+      const dateTime = document.getElementById('edit-lbatch-datetime').value;
+      const bags = parseInt(document.getElementById('edit-lbatch-bags').value, 10);
+      const bagSizeKg = parseFloat(document.getElementById('edit-lbatch-bagsize').value);
+      const notes = document.getElementById('edit-lbatch-notes').value.trim();
+
+      if (!newCode || isNaN(bags) || bags <= 0 || isNaN(bagSizeKg) || bagSizeKg <= 0) {
+        alert('Please enter a valid Batch / Lot Number, bag count, and bag weight.');
+        return;
+      }
+      if (newCode !== oldCode && this.isLotCodeTaken(newCode, { ignoreBatchId: batch.id })) {
+        alert(`Batch / Lot Number "${newCode}" already exists.`);
+        return;
+      }
+
+      const pool = this.getLoosePoolByCommodity()[batch.commodityId];
+      const maxAllowedKg = this.round2((pool ? pool.availableKg : 0) + (batch.totalKg || 0));
+      const newTotalKg = this.calcNetKg(bags, bagSizeKg);
+      if (newTotalKg > maxAllowedKg + 1e-6) {
+        alert(`Total weight ${newTotalKg} kg exceeds available loose pool limit (${maxAllowedKg} kg).`);
+        return;
+      }
+
+      const movedAlready = Math.max(0, (batch.originalBags || batch.bags) - batch.bags);
+      batch.batchNumber = newCode;
+      batch.dateTime = dateTime;
+      batch.bags = bags;
+      batch.bagSizeKg = bagSizeKg;
+      batch.totalKg = newTotalKg;
+      if (movedAlready === 0) {
+        batch.originalBags = bags;
+        batch.originalKg = newTotalKg;
+      }
+      batch.notes = notes;
+
+      const conv = (this.state.looseConversions || []).find(c => c.batchId === batch.id || (!c.shopLotRefId && c.shopLotId === oldCode));
+      if (conv) {
+        conv.shopLotId = newCode;
+        conv.dateTime = dateTime;
+        conv.bagsConverted = bags;
+        conv.bagSizeKg = bagSizeKg;
+        conv.kgUsed = newTotalKg;
+      }
+
+      this.saveState();
+      this.closeModal('modal-edit-loose-batch');
+      this.renderAll();
+      this.showToast(`Updated Batch ${newCode} (${bags} × ${bagSizeKg} kg = ${newTotalKg} kg).`);
+    }
+
+    deleteLooseBatch(batchId) {
+      const batch = (this.state.looseBatches || []).find(b => b.id === batchId);
+      if (!batch || (batch.bags || 0) <= 0) return;
+      if (!confirm(`Unconvert & delete Batch "${batch.batchNumber}" (${batch.bags} bags, ${batch.totalKg} kg)? Its ${batch.totalKg} kg will return to Unconverted Loose Stock.`)) {
+        return;
+      }
+
+      const unmovedKg = batch.totalKg || this.calcNetKg(batch.bags, batch.bagSizeKg || 50);
+      const convIdx = (this.state.looseConversions || []).findIndex(c => c.batchId === batch.id || (!c.shopLotRefId && c.shopLotId === batch.batchNumber));
+      if (convIdx >= 0) {
+        const conv = this.state.looseConversions[convIdx];
+        if ((conv.kgUsed || 0) <= unmovedKg + 0.01) {
+          this.state.looseConversions.splice(convIdx, 1);
+        } else {
+          conv.kgUsed = Math.max(0, this.round2(conv.kgUsed - unmovedKg));
+          conv.bagsConverted = Math.max(0, (conv.bagsConverted || 0) - batch.bags);
+        }
+      }
+
+      const hadMovedShares = (batch.originalBags || batch.bags) > batch.bags;
+      if (hadMovedShares) {
+        batch.bags = 0;
+        batch.totalKg = 0;
+        batch.status = 'Transferred to Floor';
+      } else {
+        this.state.looseBatches = (this.state.looseBatches || []).filter(b => b.id !== batchId);
+      }
+
+      this.saveState();
+      this.renderAll();
+      this.showToast(`Returned ${unmovedKg} kg from Batch ${batch.batchNumber} to Unconverted Loose Stock.`);
+    }
+
+    deleteLooseBatchFromModal() {
+      const id = document.getElementById('edit-lbatch-id').value;
+      if (!id) return;
+      this.closeModal('modal-edit-loose-batch');
+      this.deleteLooseBatch(id);
+    }
+
+    deleteLoosePurchase(lpId) {
+      const lp = (this.state.loosePurchases || []).find(item => item.id === lpId);
+      if (!lp) return;
+      const pool = this.getLoosePoolByCommodity()[lp.commodityId];
+      if (pool && lp.kg > pool.availableKg + 0.01) {
+        alert(`Cannot delete this ${lp.kg} kg loose entry because part of it has already been converted into batches (only ${pool.availableKg} kg unconverted remains). Unconvert/delete the batch first.`);
+        return;
+      }
+      if (!confirm(`Delete loose purchase from "${lp.sellerName || 'Seller'}" (${lp.kg} kg)?`)) return;
+      this.state.loosePurchases = (this.state.loosePurchases || []).filter(item => item.id !== lpId);
       this.saveState();
       this.renderAll();
     }
@@ -3286,6 +3644,10 @@
 
     deleteLot(lotId, skipConfirm = false) {
       if (!skipConfirm && !confirm(`Delete lot "${lotId}" and any linked sale/outward/transfer records?`)) return false;
+      const lot = this.state.inwardLots.find(l => l.lotId === lotId);
+      if (lot && lot.convertedFromLoose) {
+        this.state.looseConversions = (this.state.looseConversions || []).filter(c => c.shopLotId !== lotId);
+      }
       this.state.inwardLots = this.state.inwardLots.filter(l => l.lotId !== lotId);
       this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'farmer' && s.lotId === lotId));
       this.state.outwardDispatches = (this.state.outwardDispatches || []).filter(o => o.lotId !== lotId);
@@ -3361,15 +3723,16 @@
         return;
       }
 
-      if (newShopLotId !== oldShopLotId && this.state.shopStockLots.some(item => item.shopLotId === newShopLotId)) {
-        alert(`Shop Lot ID "${newShopLotId}" already exists.`);
+      if (newShopLotId !== oldShopLotId && this.isLotCodeTaken(newShopLotId, { ignoreShopLotId: sl.id })) {
+        alert(`Lot / Batch ID "${newShopLotId}" already exists.`);
         return;
       }
 
       // Sync looseConversion & transfer records
-      const conv = (this.state.looseConversions || []).find(c => c.shopLotId === oldShopLotId);
+      const conv = (this.state.looseConversions || []).find(c => c.shopLotRefId === sl.id || c.shopLotId === oldShopLotId);
       if (conv) {
         conv.shopLotId = newShopLotId;
+        conv.shopLotRefId = sl.id;
         conv.dateTime = dateTime;
         conv.commodityId = commodityId;
         conv.shopId = shopId;
@@ -3415,6 +3778,7 @@
       }
 
       if (status === 'Weighed (Not Sold)') {
+        sl.initialWeighedNetKg = totalKg;
         sl.soldNetKg = 0;
         sl.weightVarianceKg = 0;
         sl.buyerId = '';
@@ -3498,7 +3862,8 @@
         return;
       }
       this.state.shopStockLots = this.state.shopStockLots.filter(item => item.id !== shopLotRecordId);
-      this.state.looseConversions = (this.state.looseConversions || []).filter(c => c.shopLotId !== sl.shopLotId);
+      this.state.looseConversions = (this.state.looseConversions || []).filter(c => !(c.shopLotRefId === sl.id || (!c.shopLotRefId && c.shopLotId === sl.shopLotId)));
+      this.state.stockTransfers = (this.state.stockTransfers || []).filter(t => !(t.targetType === 'shop' && t.destLotId === sl.shopLotId));
       this.state.sales = this.state.sales.filter(s => !(s.ownerType === 'shop' && s.shopLotRefId === shopLotRecordId));
       this.saveState();
       this.renderAll();
@@ -3555,6 +3920,15 @@
     // -------------------------------------------------------------
     getSelectableTransferItems(selectedRef = '') {
       const options = [];
+      (this.state.looseBatches || []).forEach(b => {
+        if ((b.bags || 0) > 0 || `batch::${b.id}` === selectedRef) {
+          const comm = this.state.masters.commodities.find(c => c.id === b.commodityId) || { name: 'Unknown' };
+          options.push({
+            ref: `batch::${b.id}`,
+            label: `${b.batchNumber} (Loose Pool Batch • ${comm.name}) — ${b.bags} × ${b.bagSizeKg}kg (${b.totalKg} kg)`
+          });
+        }
+      });
       this.state.inwardLots.forEach(l => {
         const avail = this.getLotAvailableBags(l.lotId);
         if (avail > 0 || `lot::${l.lotId}` === selectedRef) {
@@ -3573,7 +3947,7 @@
           const shop = this.getShop(sl.shopId);
           options.push({
             ref: `shop::${sl.id}`,
-            label: `${sl.shopLotId} (50kg Shop Conv. ${comm.name}) @ ${shop.shortName} [${sl.bags} Bags]`
+            label: `${sl.shopLotId} (${this.formatBagNetDesc(sl.bagSizeKg || 50)} Shop Floor • ${comm.name}) @ ${shop.shortName} [${sl.bags} Bags]`
           });
         }
       });
@@ -3584,16 +3958,16 @@
       const refVal = preselectedType && preselectedId ? `${preselectedType}::${preselectedId}` : '';
       const opts = this.getSelectableTransferItems(refVal);
       if (opts.length === 0) {
-        alert('No active stock lots available to transfer. Record an Inward entry or Market Purchase first.');
+        alert('No active stock lots or loose batches available to transfer.');
         return;
       }
 
       const sel = document.getElementById('transfer-source-ref');
-      sel.innerHTML = `<option value="" disabled ${!refVal ? 'selected' : ''}>-- Select Lot or 50 kg Shop Batch to Move --</option>` +
+      sel.innerHTML = `<option value="" disabled ${!refVal ? 'selected' : ''}>-- Select Lot or Loose Batch to Move --</option>` +
         opts.map(o => `<option value="${o.ref}" ${o.ref === refVal ? 'selected' : ''}>${this.escape(o.label)}</option>`).join('');
 
       this.populateEntitySelect('transfer-to-shop', this.state.masters.shops || [], s => `${s.name} — ${s.city}`, '-- Select Destination Shop / Godown --');
-      this.populateEntitySelect('transfer-to-location', this.state.masters.locations || [], l => l.name, '-- Select Storage / Warehouse --');
+      this.populateEntitySelect('transfer-to-location', this.state.masters.locations || [], l => l.name, '-- Select Shop Floor / Storage --');
 
       document.getElementById('transfer-datetime').value = this.getLocalDatetimeNow();
       document.getElementById('transfer-bags').value = '';
@@ -3601,9 +3975,14 @@
       if (trNetEl) trNetEl.value = '';
       const trVarEl = document.getElementById('transfer-net-variance');
       if (trVarEl) trVarEl.textContent = '';
+      const destLotEl = document.getElementById('transfer-dest-lot');
+      if (destLotEl) destLotEl.value = '';
+      this.transferDestLotManuallyEdited = false;
       document.getElementById('transfer-vehicle').value = '';
       document.getElementById('transfer-notes').value = '';
-      document.getElementById('transfer-reason').value = 'Better Rate in Destination APMC';
+      document.getElementById('transfer-reason').value = preselectedType === 'batch'
+        ? 'Move Converted Loose Batch to Shop Floor for Sale'
+        : 'Better Rate in Destination APMC';
 
       this.handleTransferSourceSelect();
       this.openModal('modal-transfer');
@@ -3612,9 +3991,12 @@
     handleTransferSourceSelect() {
       const ref = document.getElementById('transfer-source-ref').value;
       const infoBox = document.getElementById('transfer-source-info');
+      const destLotWrap = document.getElementById('transfer-dest-lot-wrap');
+      const destLotInput = document.getElementById('transfer-dest-lot');
       if (!ref || !ref.includes('::')) {
         this.activeTransferMeta = null;
         if (infoBox) infoBox.classList.add('hidden');
+        if (destLotWrap) destLotWrap.classList.add('hidden');
         return;
       }
 
@@ -3625,8 +4007,19 @@
       let availBags = 0;
       let unitKg = 50;
       let currentNetKg = 0;
+      let batchNumber = '';
 
-      if (tType === 'lot') {
+      if (tType === 'batch') {
+        const batch = (this.state.looseBatches || []).find(b => b.id === tId);
+        if (!batch) return;
+        curShopId = 'SHOP_LOOSE_POOL';
+        curLocId = '';
+        commId = batch.commodityId;
+        availBags = batch.bags || 0;
+        unitKg = batch.bagSizeKg || 50;
+        currentNetKg = batch.totalKg || this.calcNetKg(availBags, unitKg);
+        batchNumber = batch.batchNumber || '';
+      } else if (tType === 'lot') {
         const lot = this.state.inwardLots.find(l => l.lotId === tId);
         if (!lot) return;
         const commObj = this.state.masters.commodities.find(c => c.id === lot.commodityId);
@@ -3647,34 +4040,59 @@
         currentNetKg = sl.totalKg || this.calcNetKg(availBags, unitKg);
       }
 
-      this.activeTransferMeta = { tType, tId, availBags, unitKg, currentNetKg };
+      this.activeTransferMeta = { tType, tId, availBags, unitKg, currentNetKg, batchNumber };
+      this.transferDestLotManuallyEdited = false;
       const shop = this.getShop(curShopId);
-      const loc = this.state.masters.locations.find(l => l.id === curLocId) || { name: 'Shop Floor' };
+      const loc = curShopId === 'SHOP_LOOSE_POOL'
+        ? { name: `Loose Pool Batch (${batchNumber})` }
+        : (this.state.masters.locations.find(l => l.id === curLocId) || { name: 'Shop Floor' });
       const comm = this.state.masters.commodities.find(c => c.id === commId) || { name: 'Unknown' };
 
       document.getElementById('transfer-cur-shop').textContent = shop.shortName || shop.name;
       document.getElementById('transfer-cur-loc').textContent = loc.name;
       document.getElementById('transfer-cur-comm').textContent = comm.name;
-      document.getElementById('transfer-cur-avail').textContent = `${availBags} Bags (${currentNetKg} kg)`;
+      document.getElementById('transfer-cur-avail').textContent = tType === 'batch'
+        ? `${availBags} Bags × ${unitKg}kg (${currentNetKg} kg)`
+        : `${availBags} Bags (${currentNetKg} kg)`;
 
       const bagsInput = document.getElementById('transfer-bags');
+      bagsInput.step = (tType === 'batch' || tType === 'shop') ? '1' : '0.5';
+      bagsInput.min = (tType === 'batch' || tType === 'shop') ? '1' : '0.5';
       bagsInput.max = availBags;
       bagsInput.value = availBags;
+
+      if (destLotWrap) destLotWrap.classList.toggle('hidden', tType !== 'batch');
+      if (destLotInput) {
+        destLotInput.required = tType === 'batch';
+        if (tType === 'batch') {
+          destLotInput.value = !this.isLotCodeTaken(batchNumber, { ignoreBatchId: tId })
+            ? batchNumber
+            : this.getUniqueSplitLotId(batchNumber, 'T');
+        } else {
+          destLotInput.value = '';
+        }
+      }
+
       this.handleTransferBagsChange();
 
-      // Default opposite APMC shop for smooth inter-shop transfer
       const destShopSel = document.getElementById('transfer-to-shop');
-      const altShop = (this.state.masters.shops || []).find(s => s.id !== curShopId);
-      if (destShopSel && altShop) destShopSel.value = altShop.id;
-
       const destLocSel = document.getElementById('transfer-to-location');
-      if (destLocSel && destShopSel) {
-        const dId = destShopSel.value;
-        const prefLoc = dId === 'shop_pc' ? 'loc_pc_floor' : (dId === 'shop_gd' ? 'loc_main_godown' : 'loc_mc_floor');
-        if (this.state.masters.locations.some(l => l.id === prefLoc)) {
-          destLocSel.value = prefLoc;
-        } else if (this.state.masters.locations.length > 0) {
-          destLocSel.value = this.state.masters.locations[0].id;
+      if (tType === 'batch') {
+        // Explicit user authorization: do not auto-pick a shop floor for loose pool batches
+        if (destShopSel) destShopSel.value = '';
+        if (destLocSel) destLocSel.value = '';
+        document.getElementById('transfer-reason').value = 'Move Converted Loose Batch to Shop Floor for Sale';
+      } else {
+        const altShop = (this.state.masters.shops || []).find(s => s.id !== curShopId);
+        if (destShopSel && altShop) destShopSel.value = altShop.id;
+        if (destLocSel && destShopSel) {
+          const dId = destShopSel.value;
+          const prefLoc = dId === 'shop_pc' ? 'loc_pc_floor' : (dId === 'shop_gd' ? 'loc_main_godown' : 'loc_mc_floor');
+          if (this.state.masters.locations.some(l => l.id === prefLoc)) {
+            destLocSel.value = prefLoc;
+          } else if (this.state.masters.locations.length > 0) {
+            destLocSel.value = this.state.masters.locations[0].id;
+          }
         }
       }
 
@@ -3690,6 +4108,13 @@
           ? this.round2((bags / meta.availBags) * meta.currentNetKg)
           : this.calcNetKg(bags, meta.unitKg || 50);
         netEl.value = bags > 0 ? expectedKg : '';
+      }
+      if (meta && meta.tType === 'batch' && !this.transferDestLotManuallyEdited) {
+        const destLotEl = document.getElementById('transfer-dest-lot');
+        if (destLotEl) {
+          const canReuseBatchNo = bags === meta.availBags && !this.isLotCodeTaken(meta.batchNumber, { ignoreBatchId: meta.tId });
+          destLotEl.value = canReuseBatchNo ? meta.batchNumber : this.getUniqueSplitLotId(meta.batchNumber, 'T');
+        }
       }
       this.updateTransferVariancePreview();
     }
@@ -3743,7 +4168,159 @@
       const transferNo = this.getNextTransferNo();
       let transferRecord = null;
 
-      if (tType === 'lot') {
+      if (tType === 'batch') {
+        const batch = (this.state.looseBatches || []).find(b => b.id === tId);
+        if (!batch) return;
+        const avail = batch.bags || 0;
+        if (bags > avail) {
+          alert(`Cannot transfer ${bags} bags. Only ${avail} bags available in Batch ${batch.batchNumber}.`);
+          return;
+        }
+        const intBags = Math.floor(bags);
+        if (intBags <= 0 || intBags !== bags) {
+          alert('Converted loose batches must be transferred in whole bags.');
+          return;
+        }
+
+        const destLotEl = document.getElementById('transfer-dest-lot');
+        const rawDestLot = destLotEl ? destLotEl.value.trim() : '';
+        const defaultDest = intBags === avail && !this.isLotCodeTaken(batch.batchNumber, { ignoreBatchId: batch.id })
+          ? batch.batchNumber
+          : this.getUniqueSplitLotId(batch.batchNumber, 'T');
+        const destLotId = (rawDestLot || defaultDest).toUpperCase();
+        const isFullBatchOut = intBags === avail;
+        if (this.isLotCodeTaken(destLotId, { ignoreBatchId: isFullBatchOut ? batch.id : '' })) {
+          alert(`Shop Floor Lot / Batch Number "${destLotId}" already exists. Please enter a unique Lot / Batch Number.`);
+          if (destLotEl) destLotEl.focus();
+          return;
+        }
+
+        const unitSize = batch.bagSizeKg || 50;
+        const expectedNetKg = avail > 0 && batch.totalKg > 0
+          ? this.round2((intBags / avail) * batch.totalKg)
+          : this.calcNetKg(intBags, unitSize);
+        const movedNetKg = (!isNaN(netKgInput) && netKgInput > 0) ? this.round2(netKgInput) : expectedNetKg;
+        const weightVarianceKg = this.round2(movedNetKg - expectedNetKg);
+        const toShop = this.getShop(toShopId);
+        const toLoc = this.state.masters.locations.find(l => l.id === toLocationId) || { name: 'Shop Floor' };
+        const newSlId = this.generateId('shoplot');
+
+        const newSl = {
+          id: newSlId,
+          shopLotId: destLotId,
+          sourceBatchId: batch.id,
+          sourceBatchNumber: batch.batchNumber,
+          dateTime,
+          convertedDateTime: batch.dateTime,
+          shopId: toShopId,
+          originShopId: 'SHOP_LOOSE_POOL',
+          locationId: toLocationId,
+          commodityId: batch.commodityId,
+          bags: intBags,
+          bagSizeKg: unitSize,
+          initialWeighedNetKg: expectedNetKg,
+          totalKg: movedNetKg,
+          weightVarianceKg,
+          status: 'Weighed (Not Sold)',
+          buyerId: '',
+          billNumber: '',
+          ratePerQtl: 0,
+          totalBuyerPayable: 0,
+          soldDateTime: '',
+          notes: notes || batch.notes || '',
+          movementHistory: JSON.parse(JSON.stringify(batch.movementHistory || []))
+        };
+
+        this.appendMovement(newSl, {
+          dateTime,
+          action: 'Transferred to Shop Floor',
+          fromShopId: 'SHOP_LOOSE_POOL',
+          fromLocationId: '',
+          toShopId,
+          toLocationId,
+          bags: intBags,
+          reason: `${reason} (${movedNetKg} kg Net${weightVarianceKg ? `, ${weightVarianceKg > 0 ? '+' : ''}${weightVarianceKg}kg var` : ''})`,
+          vehicleNo,
+          refId: transferNo,
+          notes
+        });
+
+        this.appendMovement(batch, {
+          dateTime,
+          action: intBags < avail ? `Moved ${intBags} Bags -> ${destLotId}` : `Transferred All to Floor (${destLotId})`,
+          fromShopId: 'SHOP_LOOSE_POOL',
+          fromLocationId: '',
+          toShopId,
+          toLocationId,
+          bags: intBags,
+          reason: `Shipped to ${toShop.shortName} — ${toLoc.name}`,
+          vehicleNo,
+          refId: transferNo,
+          notes
+        });
+
+        batch.bags = Math.max(0, avail - intBags);
+        batch.totalKg = batch.bags > 0 ? Math.max(0, this.round2((batch.totalKg || this.calcNetKg(avail, unitSize)) - expectedNetKg)) : 0;
+        if (batch.bags <= 0) batch.status = 'Transferred to Floor';
+
+        if (!this.state.looseConversions) this.state.looseConversions = [];
+        const origConv = this.state.looseConversions.find(c => c.batchId === batch.id && !c.shopLotRefId)
+          || this.state.looseConversions.find(c => !c.shopLotRefId && c.shopLotId === batch.batchNumber);
+        if (origConv) {
+          if (batch.bags <= 0) {
+            origConv.batchId = batch.id;
+            origConv.shopId = toShopId;
+            origConv.shopLotId = destLotId;
+            origConv.shopLotRefId = newSlId;
+            origConv.bagsConverted = intBags;
+            origConv.kgUsed = expectedNetKg;
+          } else {
+            origConv.bagsConverted = batch.bags;
+            origConv.kgUsed = batch.totalKg;
+            this.state.looseConversions.unshift({
+              id: this.generateId('conv'),
+              dateTime: batch.dateTime,
+              commodityId: batch.commodityId,
+              batchId: batch.id,
+              shopId: toShopId,
+              bagsConverted: intBags,
+              bagSizeKg: unitSize,
+              kgUsed: expectedNetKg,
+              shopLotId: destLotId,
+              shopLotRefId: newSlId
+            });
+          }
+        }
+
+        if (!this.state.shopStockLots) this.state.shopStockLots = [];
+        this.state.shopStockLots.unshift(newSl);
+
+        transferRecord = {
+          id: this.generateId('trn'),
+          transferNo,
+          dateTime,
+          targetType: 'shop',
+          fromBatchId: batch.id,
+          sourceLotId: batch.batchNumber,
+          destLotId,
+          isSplit: batch.bags > 0 || destLotId !== batch.batchNumber,
+          commodityId: batch.commodityId,
+          sourceType: 'shop',
+          farmerId: '',
+          purchaseSource: '',
+          fromShopId: 'SHOP_LOOSE_POOL',
+          fromLocationId: '',
+          toShopId,
+          toLocationId,
+          bags: intBags,
+          expectedNetKg,
+          movedNetKg,
+          weightVarianceKg,
+          reason,
+          vehicleNo,
+          notes
+        };
+      } else if (tType === 'lot') {
         const lot = this.state.inwardLots.find(l => l.lotId === tId);
         if (!lot) return;
         const avail = this.getLotAvailableBags(lot.lotId);
@@ -3896,7 +4473,7 @@
 
         const intBags = Math.floor(bags);
         if (intBags <= 0 || intBags !== bags) {
-          alert('Shop Owner 50 kg bags must be transferred in whole bags.');
+          alert('Converted Shop Owner bags must be transferred in whole bags.');
           return;
         }
 
@@ -3912,11 +4489,13 @@
         let destLotId = sl.shopLotId;
 
         if (isSplit) {
-          destLotId = this.getNextSplitLotId(sl.shopLotId, this.state.shopStockLots, 'shopLotId');
+          destLotId = this.getUniqueSplitLotId(sl.shopLotId, 'T');
           const childSl = {
             id: this.generateId('shoplot'),
             shopLotId: destLotId,
             parentShopLotId: sl.shopLotId,
+            sourceBatchId: sl.sourceBatchId || '',
+            sourceBatchNumber: sl.sourceBatchNumber || '',
             dateTime: sl.dateTime,
             shopId: toShopId,
             originShopId: sl.originShopId || fromShopId,
@@ -3936,6 +4515,28 @@
           };
           sl.bags = avail - intBags;
           sl.totalKg = Math.max(0, this.round2((sl.totalKg || this.calcNetKg(avail, unitSize)) - expectedNetKg));
+          if (sl.initialWeighedNetKg > 0) {
+            sl.initialWeighedNetKg = Math.max(0, this.round2(sl.initialWeighedNetKg - expectedNetKg));
+          }
+
+          const origConv = (this.state.looseConversions || []).find(c => c.shopLotRefId === sl.id || (!c.shopLotRefId && c.shopLotId === sl.shopLotId));
+          if (origConv) {
+            origConv.bagsConverted = sl.bags;
+            origConv.kgUsed = Math.max(0, this.round2((origConv.kgUsed || expectedNetKg) - expectedNetKg));
+            this.state.looseConversions.unshift({
+              id: this.generateId('conv'),
+              dateTime: origConv.dateTime,
+              commodityId: sl.commodityId,
+              batchId: sl.sourceBatchId || origConv.batchId || '',
+              shopId: toShopId,
+              bagsConverted: intBags,
+              bagSizeKg: unitSize,
+              kgUsed: expectedNetKg,
+              shopLotId: destLotId,
+              shopLotRefId: childSl.id
+            });
+          }
+
           this.appendMovement(sl, {
             dateTime,
             action: `Split -> ${destLotId}`,
@@ -4072,7 +4673,10 @@
       const trn = (this.state.stockTransfers || []).find(t => t.id === id);
       if (!trn) return;
 
-      this.populateEntitySelect('edit-transfer-from-shop', this.state.masters.shops || [], s => `${s.name} (${s.city})`, '-- From --');
+      const fromShopList = trn.fromShopId === 'SHOP_LOOSE_POOL'
+        ? [{ id: 'SHOP_LOOSE_POOL', name: 'Shop Owner Loose Pool', city: 'Loose Pool' }, ...(this.state.masters.shops || [])]
+        : (this.state.masters.shops || []);
+      this.populateEntitySelect('edit-transfer-from-shop', fromShopList, s => `${s.name} (${s.city})`, '-- From --');
       this.populateEntitySelect('edit-transfer-to-shop', this.state.masters.shops || [], s => `${s.name} (${s.city})`, '-- To --');
       this.populateEntitySelect('edit-transfer-from-loc', this.state.masters.locations || [], l => l.name, '-- From Location --');
       this.populateEntitySelect('edit-transfer-to-loc', this.state.masters.locations || [], l => l.name, '-- To Location --');
@@ -4180,17 +4784,91 @@
           destLot.locationId = trn.fromLocationId;
           destLot.movementHistory = (destLot.movementHistory || []).filter(m => m.refId !== trn.transferNo);
         }
+      } else if (trn.fromBatchId || trn.fromShopId === 'SHOP_LOOSE_POOL') {
+        const destSl = (this.state.shopStockLots || []).find(s => s.shopLotId === trn.destLotId);
+        if (destSl && destSl.status === 'Sold') {
+          alert(`Cannot delete transfer "${trn.transferNo}" because lot "${destSl.shopLotId}" has already been sold.`);
+          return;
+        }
+        const srcBatch = (this.state.looseBatches || []).find(b => b.id === trn.fromBatchId || b.batchNumber === trn.sourceLotId);
+        const restoredBags = trn.bags || 0;
+        const unitSize = (destSl && destSl.bagSizeKg) || (srcBatch && srcBatch.bagSizeKg) || 50;
+        if (srcBatch) {
+          srcBatch.bags = (srcBatch.bags || 0) + restoredBags;
+          srcBatch.totalKg = this.calcNetKg(srcBatch.bags, srcBatch.bagSizeKg || unitSize);
+          srcBatch.status = 'In Loose Pool';
+          srcBatch.movementHistory = (srcBatch.movementHistory || []).filter(m => m.refId !== trn.transferNo);
+        }
+        if (destSl) {
+          const destConvIdx = (this.state.looseConversions || []).findIndex(c => c.shopLotRefId === destSl.id || c.shopLotId === destSl.shopLotId);
+          const batchConv = srcBatch ? (this.state.looseConversions || []).find(c => c.batchId === srcBatch.id && !c.shopLotRefId) : null;
+          if (batchConv && destConvIdx >= 0) {
+            batchConv.bagsConverted = srcBatch.bags;
+            batchConv.kgUsed = srcBatch.totalKg;
+            this.state.looseConversions.splice(destConvIdx, 1);
+          } else if (destConvIdx >= 0 && srcBatch) {
+            const dc = this.state.looseConversions[destConvIdx];
+            delete dc.shopLotRefId;
+            dc.batchId = srcBatch.id;
+            dc.shopId = 'SHOP_LOOSE_POOL';
+            dc.shopLotId = srcBatch.batchNumber;
+            dc.bagsConverted = srcBatch.bags;
+            dc.kgUsed = srcBatch.totalKg;
+          } else if (srcBatch && !batchConv) {
+            this.state.looseConversions.unshift({
+              id: this.generateId('conv'),
+              dateTime: srcBatch.dateTime,
+              commodityId: srcBatch.commodityId,
+              batchId: srcBatch.id,
+              shopId: 'SHOP_LOOSE_POOL',
+              bagsConverted: srcBatch.bags,
+              bagSizeKg: srcBatch.bagSizeKg || unitSize,
+              kgUsed: srcBatch.totalKg,
+              shopLotId: srcBatch.batchNumber
+            });
+          }
+          this.state.shopStockLots = (this.state.shopStockLots || []).filter(s => s.id !== destSl.id);
+        } else if (srcBatch) {
+          const batchConv = (this.state.looseConversions || []).find(c => c.batchId === srcBatch.id && !c.shopLotRefId);
+          if (batchConv) {
+            batchConv.bagsConverted = srcBatch.bags;
+            batchConv.kgUsed = srcBatch.totalKg;
+          } else {
+            this.state.looseConversions.unshift({
+              id: this.generateId('conv'),
+              dateTime: srcBatch.dateTime,
+              commodityId: srcBatch.commodityId,
+              batchId: srcBatch.id,
+              shopId: 'SHOP_LOOSE_POOL',
+              bagsConverted: srcBatch.bags,
+              bagSizeKg: srcBatch.bagSizeKg || unitSize,
+              kgUsed: srcBatch.totalKg,
+              shopLotId: srcBatch.batchNumber
+            });
+          }
+        }
       } else {
         const destSl = (this.state.shopStockLots || []).find(s => s.shopLotId === trn.destLotId);
         if (trn.isSplit) {
+          if (destSl && destSl.status === 'Sold') {
+            alert(`Cannot delete transfer "${trn.transferNo}" because split lot "${destSl.shopLotId}" has already been sold.`);
+            return;
+          }
           const srcSl = (this.state.shopStockLots || []).find(s => s.shopLotId === trn.sourceLotId);
           if (srcSl) {
             srcSl.bags = (srcSl.bags || 0) + (trn.bags || 0);
             srcSl.totalKg = Math.round(srcSl.bags * (srcSl.bagSizeKg || 50) * 100) / 100;
             srcSl.movementHistory = (srcSl.movementHistory || []).filter(m => m.refId !== trn.transferNo);
           }
-          if (destSl && destSl.status !== 'Sold') {
-            this.state.shopStockLots = this.state.shopStockLots.filter(s => s.shopLotId !== trn.destLotId);
+          if (destSl) {
+            const destConvIdx = (this.state.looseConversions || []).findIndex(c => c.shopLotRefId === destSl.id || c.shopLotId === destSl.shopLotId);
+            const srcConv = srcSl ? (this.state.looseConversions || []).find(c => c.shopLotRefId === srcSl.id || (!c.shopLotRefId && c.shopLotId === srcSl.shopLotId)) : null;
+            if (srcConv && destConvIdx >= 0) {
+              srcConv.bagsConverted = srcSl.bags;
+              srcConv.kgUsed = srcSl.totalKg;
+              this.state.looseConversions.splice(destConvIdx, 1);
+            }
+            this.state.shopStockLots = this.state.shopStockLots.filter(s => s.id !== destSl.id);
           }
         } else if (destSl) {
           destSl.shopId = trn.fromShopId;
@@ -4215,7 +4893,12 @@
       let item = null;
       let labelId = id;
       let curShopId = '';
-      if (targetType === 'shop') {
+      if (targetType === 'batch') {
+        item = (this.state.looseBatches || []).find(b => b.id === id);
+        if (!item) return;
+        labelId = item.batchNumber;
+        curShopId = 'SHOP_LOOSE_POOL';
+      } else if (targetType === 'shop') {
         item = (this.state.shopStockLots || []).find(s => s.id === id);
         if (!item) return;
         labelId = item.shopLotId;
@@ -4228,9 +4911,13 @@
       }
 
       const curShop = this.getShop(curShopId);
-      const curLoc = this.state.masters.locations.find(l => l.id === item.locationId) || { name: 'Shop Floor' };
+      const curLoc = targetType === 'batch'
+        ? { name: 'Not Moved to Floor Yet' }
+        : (this.state.masters.locations.find(l => l.id === item.locationId) || { name: 'Shop Floor' });
       const comm = this.state.masters.commodities.find(c => c.id === item.commodityId) || { name: 'Unknown' };
-      const owner = this.getOwnerDisplay(item);
+      const owner = (targetType === 'batch' || targetType === 'shop')
+        ? { name: 'SHOP OWNER (Loose Conv.)' }
+        : this.getOwnerDisplay(item);
 
       document.getElementById('movement-modal-title').textContent = `Movement Trail: ${labelId} (${comm.name})`;
       document.getElementById('movement-modal-sub').innerHTML =
@@ -4240,20 +4927,45 @@
       const container = document.getElementById('movement-timeline-body');
       let html = '';
 
-      // 1. Arrival & Weighing Summary
-      const origBags = item.originalWeighedBags || item.weighedBags || item.unweighedBags || 0;
-      const weighedKg = item.originalWeighedNetKg || item.initialWeighedNetKg || 0;
-      const weighRate = item.weighedRatePerQtl || item.purchaseRatePerQtl || 0;
-      html += `
-        <div class="p-3 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-1">
-          <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">Lot Summary: ${this.escape(labelId)}</div>
-          <div class="text-xs text-slate-700">
-            Inward: <strong>${item.unweighedBags || origBags} Bags</strong> (${this.formatDateTime(item.arrivalDateTime || item.dateTime)})
-            ${item.weighedDateTime ? ` • Weighed: <strong>${origBags} Bags (${weighedKg} kg Net)</strong> on ${this.formatDateTime(item.weighedDateTime)}` : ''}
-            ${weighRate > 0 ? ` • Weigh Rate: <strong>₹${weighRate}/Qtl</strong>` : ''}
+      // 1. Arrival / Conversion & Weighing Summary
+      if (targetType === 'batch') {
+        html += `
+          <div class="p-3 rounded-2xl border border-purple-200 bg-purple-50/60 space-y-1">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-purple-900">Loose Pool Batch Summary: ${this.escape(labelId)}</div>
+            <div class="text-xs text-slate-700">
+              Converted: <strong>${item.originalBags || item.bags} × ${item.bagSizeKg} kg (${item.originalKg || item.totalKg} kg)</strong> on ${this.formatDateTime(item.dateTime)}
+              • Remaining in Pool: <strong>${item.bags} Bags (${item.totalKg} kg)</strong>
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      } else if (targetType === 'shop') {
+        const bagsCount = item.bags || 0;
+        const unitSize = item.bagSizeKg || 50;
+        const netKg = item.totalKg || this.calcNetKg(bagsCount, unitSize);
+        html += `
+          <div class="p-3 rounded-2xl border border-amber-200 bg-amber-50/60 space-y-1">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-900">Shop Floor Batch Summary: ${this.escape(labelId)}</div>
+            <div class="text-xs text-slate-700">
+              Packed: <strong>${bagsCount} Bags (${this.formatBagNetDesc(unitSize)} = ${netKg} kg Net)</strong>
+              • Converted: ${this.formatDateTime(item.convertedDateTime || item.dateTime)}
+            </div>
+          </div>
+        `;
+      } else {
+        const origBags = item.originalWeighedBags || item.weighedBags || item.unweighedBags || 0;
+        const weighedKg = item.originalWeighedNetKg || item.initialWeighedNetKg || 0;
+        const weighRate = item.weighedRatePerQtl || item.purchaseRatePerQtl || 0;
+        html += `
+          <div class="p-3 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-1">
+            <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">Lot Summary: ${this.escape(labelId)}</div>
+            <div class="text-xs text-slate-700">
+              Inward: <strong>${item.unweighedBags || origBags} Bags</strong> (${this.formatDateTime(item.arrivalDateTime || item.dateTime)})
+              ${item.weighedDateTime ? ` • Weighed: <strong>${origBags} Bags (${weighedKg} kg Net)</strong> on ${this.formatDateTime(item.weighedDateTime)}` : ''}
+              ${weighRate > 0 ? ` • Weigh Rate: <strong>₹${weighRate}/Qtl</strong>` : ''}
+            </div>
+          </div>
+        `;
+      }
 
       if (trail.length === 0) {
         html += `<div class="p-4 text-center text-xs text-slate-400">No movement events recorded yet.</div>`;
@@ -4772,6 +5484,34 @@
       const commodityId = item.commodityId || '';
       const buyerId = item.buyerId || '';
 
+      if (type === 'looseBatch') {
+        if (f.commodityId && commodityId !== f.commodityId) return false;
+        if (f.text) {
+          const comm = this.state.masters.commodities.find(it => it.id === commodityId);
+          const commName = comm ? `${comm.name} ${comm.localName || ''} ${comm.code}`.toLowerCase() : '';
+          const batchStr = `${item.batchNumber || ''} ${item.notes || ''} loose pool shop owner`.toLowerCase();
+          if (!commName.includes(f.text) && !batchStr.includes(f.text)) return false;
+        }
+        return true;
+      }
+
+      if (type === 'loosePurchase') {
+        if (f.shopId && item.shopId !== f.shopId) return false;
+        if (f.commodityId && commodityId !== f.commodityId) return false;
+        if (f.locationId && item.locationId && item.locationId !== f.locationId) return false;
+        if (f.buyerId) return false;
+        if (f.farmerId && f.farmerId !== '__MARKET__') return false;
+        if (f.text) {
+          const comm = this.state.masters.commodities.find(it => it.id === commodityId);
+          const commName = comm ? `${comm.name} ${comm.localName || ''} ${comm.code}`.toLowerCase() : '';
+          const s = this.getShop(item.shopId);
+          const shopText = `${s.name} ${s.city}`.toLowerCase();
+          const sellerStr = `${item.sellerName || ''} loose purchase hamal shop owner`.toLowerCase();
+          if (!commName.includes(f.text) && !shopText.includes(f.text) && !sellerStr.includes(f.text)) return false;
+        }
+        return true;
+      }
+
       if (f.shopId) {
         if (type === 'lot') {
           if (item.currentShopId !== f.shopId) return false;
@@ -4961,33 +5701,37 @@
 
       const pool = this.getLoosePoolByCommodity();
       let totalLooseAvailableKg = 0;
-      let totalConvertible50Kg = 0;
-      let remAfterConv = 0;
+      let totalBatchedInPoolKg = 0;
+      let totalBatchedInPoolBags = 0;
+      let activeBatchesCount = 0;
       Object.values(pool).forEach(entry => {
         if (this.filters.commodityId && entry.commodityId !== this.filters.commodityId) return;
         totalLooseAvailableKg += entry.availableKg;
-        totalConvertible50Kg += entry.convertible50KgBags;
-        remAfterConv += entry.remainingAfterConvKg;
+        totalBatchedInPoolKg += entry.inPoolBatchKg;
+        totalBatchedInPoolBags += entry.inPoolBatchBags;
+        activeBatchesCount += entry.inPoolBatchCount;
       });
-      totalLooseAvailableKg = Math.round(totalLooseAvailableKg * 100) / 100;
-      remAfterConv = Math.round(remAfterConv * 100) / 100;
+      totalLooseAvailableKg = this.round2(totalLooseAvailableKg);
+      totalBatchedInPoolKg = this.round2(totalBatchedInPoolKg);
+      const totalLooseInPoolKg = this.round2(totalLooseAvailableKg + totalBatchedInPoolKg);
 
       document.getElementById('kpi-unweighed-bags').textContent = unweighedRawBags;
       document.getElementById('kpi-inward-total-sub').textContent = `${totalInwardBags} inward • ${totalOutwardBags} outward`;
 
       document.getElementById('kpi-weighed-unsold-bags').textContent = farmerWeighedUnsoldBags + shopConvertedUnsoldBags;
-      document.getElementById('kpi-weighed-unsold-sub').textContent = `${farmerWeighedUnsoldBags} farmer + ${shopConvertedUnsoldBags} shop (50kg)`;
+      document.getElementById('kpi-weighed-unsold-sub').textContent = `${farmerWeighedUnsoldBags} farmer + ${shopConvertedUnsoldBags} shop floor`;
 
       document.getElementById('kpi-sold-bags').textContent = totalSoldBags;
       document.getElementById('kpi-sold-bills-sub').textContent = `${filteredSales.length} commercial sale(s)`;
 
-      document.getElementById('kpi-loose-kg').textContent = totalLooseAvailableKg;
-      document.getElementById('kpi-loose-conv-sub').textContent = `${totalConvertible50Kg} × 50kg convertible (+${remAfterConv}kg)`;
+      document.getElementById('kpi-loose-kg').textContent = totalLooseInPoolKg;
+      document.getElementById('kpi-loose-conv-sub').textContent = `${totalLooseAvailableKg} kg unconverted • ${totalBatchedInPoolKg} kg (${totalBatchedInPoolBags}b / ${activeBatchesCount} batch) in pool`;
 
       document.getElementById('badge-inward-count').textContent = this.state.inwardLots.length;
       document.getElementById('badge-shopstock-count').textContent =
         this.state.inwardLots.filter(l => l.status === 'Weighed (Not Sold)').length +
-        (this.state.shopStockLots || []).filter(sl => sl.status === 'Weighed (Not Sold)').length;
+        (this.state.shopStockLots || []).filter(sl => sl.status === 'Weighed (Not Sold)').length +
+        (this.state.looseBatches || []).filter(b => (b.bags || 0) > 0).length;
       const trnBadge = document.getElementById('badge-transfers-count');
       if (trnBadge) trnBadge.textContent = (this.state.stockTransfers || []).length;
       document.getElementById('badge-outward-count').textContent = (this.state.outwardDispatches || []).length;
@@ -5254,7 +5998,7 @@
         }).join('');
       }
 
-      // Section B: Shop Owner Loose Stock Pool & 50 kg Bag Conversion
+      // Section B: Shop Owner Loose Stock Pool & Custom / Standard Bag Conversion
       const pool = this.getLoosePoolByCommodity();
       const convCardsContainer = document.getElementById('shop-loose-conversion-cards');
       const entries = Object.values(pool).filter(e => !this.filters.commodityId || e.commodityId === this.filters.commodityId);
@@ -5262,125 +6006,250 @@
       if (entries.length === 0) {
         convCardsContainer.innerHTML = `<div class="col-span-full text-center py-6 text-slate-400 text-xs border border-dashed border-slate-200 rounded-xl">No loose stock collected yet.</div>`;
       } else {
+        const standardWeights = [49, 48.5, 50, 25, 30, 100];
         convCardsContainer.innerHTML = entries.map(entry => {
-          const comm = this.state.masters.commodities.find(c => c.id === entry.commodityId) || { name: 'Unknown', localName: '' };
+          const cid = entry.commodityId;
+          const comm = this.state.masters.commodities.find(c => c.id === cid) || { name: 'Unknown', localName: '', code: 'GEN' };
           const unitKg = entry.targetUnitKg || 49;
-          const canConvert = entry.convertible50KgBags > 0;
-          const neededKg = Math.max(0, Math.round((unitKg - entry.availableKg) * 100) / 100);
+          const isCustomMode = Boolean(this.looseConvCustomMode && this.looseConvCustomMode[cid]) || !standardWeights.includes(unitKg);
+          const suggestedBatch = this.getNextShopLotId(cid);
+          const maxBagsForUnit = entry.availableKg > 0 && unitKg > 0 ? Math.floor((entry.availableKg + 1e-9) / unitKg) : 0;
+          const defaultBags = Math.max(1, maxBagsForUnit);
+          const shopBreakdown = Object.entries(entry.shopKg || {})
+            .filter(([, kg]) => kg > 0)
+            .map(([sid, kg]) => `${this.getShop(sid).shortName}: ${this.round2(kg)} kg`)
+            .join(' • ');
+
           return `
             <div class="p-4 rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50/80 to-white space-y-3">
-              <div class="flex items-start justify-between">
+              <div class="flex items-start justify-between gap-2">
                 <div>
-                  <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Shop Owner Pool</span>
-                  <h3 class="text-base font-extrabold text-slate-900 mt-1">${this.escape(comm.name)} <span class="text-xs font-semibold text-slate-500">(${comm.localName || comm.code})</span></h3>
+                  <span class="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Shop Owner Loose Pool</span>
+                  <h3 class="text-base font-extrabold text-slate-900 mt-1">${this.escape(comm.name)} <span class="text-xs font-semibold text-slate-500">(${this.escape(comm.localName || comm.code)})</span></h3>
+                  ${shopBreakdown ? `<div class="text-[10px] text-slate-500 font-semibold mt-0.5">Collected at: ${this.escape(shopBreakdown)}</div>` : ''}
                 </div>
-                <div class="text-right">
+                <div class="text-right flex-shrink-0">
                   <div class="text-xs text-slate-500">Unconverted Loose</div>
                   <div class="text-xl font-extrabold font-mono text-rose-700">${entry.availableKg} kg</div>
                 </div>
               </div>
 
-              <div class="grid grid-cols-3 gap-2 text-center text-xs bg-white p-2.5 rounded-xl border border-amber-100">
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center text-xs bg-white p-2.5 rounded-xl border border-amber-100">
                 <div>
                   <span class="block text-[10px] text-slate-400 font-bold uppercase">Collected</span>
                   <span class="font-mono font-bold text-slate-800">${entry.totalCollectedKg} kg</span>
                 </div>
                 <div>
-                  <span class="block text-[10px] text-slate-400 font-bold uppercase">Converted</span>
-                  <span class="font-mono font-bold text-emerald-700">${entry.totalConvertedKg} kg</span>
+                  <span class="block text-[10px] text-purple-500 font-bold uppercase">In Batches</span>
+                  <span class="font-mono font-bold text-purple-800">${entry.inPoolBatchKg} kg <span class="text-[10px]">(${entry.inPoolBatchBags}b)</span></span>
                 </div>
                 <div>
-                  <span class="block text-[10px] text-slate-400 font-bold uppercase">50 kg (@${unitKg}kg)</span>
-                  <span class="font-mono font-bold text-indigo-800">${entry.convertible50KgBags} Bags + ${entry.remainingAfterConvKg} kg</span>
+                  <span class="block text-[10px] text-emerald-600 font-bold uppercase">Moved Floor</span>
+                  <span class="font-mono font-bold text-emerald-700">${entry.movedToFloorKg} kg</span>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-indigo-500 font-bold uppercase">Packable</span>
+                  <span id="conv-convertible-pill-${cid}" class="font-mono font-bold text-indigo-800">${entry.convertible50KgBags} Bag(s) @ ${unitKg}kg</span>
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center gap-2">
-                <label class="text-[11px] font-bold text-slate-600">Net kg / Bag:</label>
-                <select id="conv-unit-select-${entry.commodityId}" onchange="app.refreshLooseCardPreview('${entry.commodityId}')" class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-amber-300 text-xs font-bold bg-white text-slate-800">
-                  <option value="49" ${!(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) && unitKg === 49 ? 'selected' : ''}>49 kg Net / 50 kg Bag (Cleaned, -1 kg)</option>
-                  <option value="48.5" ${!(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) && unitKg === 48.5 ? 'selected' : ''}>48.5 kg Net / 50 kg Bag (Unclean, -1.5 kg)</option>
-                  <option value="50" ${!(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) && unitKg === 50 ? 'selected' : ''}>50 kg Flat / 50 kg Bag</option>
-                  <option value="custom" ${(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) ? 'selected' : ''}>Custom Weight (kg / Bag)</option>
-                </select>
-                ${(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) ? `<input type="number" step="0.5" min="1" id="conv-custom-unit-${entry.commodityId}" value="${unitKg}" onchange="app.refreshLooseCardPreview('${entry.commodityId}')" class="w-20 px-2 py-1 rounded-lg border border-amber-400 text-xs font-mono font-bold bg-white text-slate-900" placeholder="kg">` : ''}
-              </div>
+              ${entry.availableKg > 0 ? `
+                <div class="p-3 rounded-xl bg-white border border-amber-200/90 space-y-2.5">
+                  <div class="text-[11px] font-extrabold text-amber-950 uppercase tracking-wider flex flex-wrap items-center justify-between gap-1">
+                    <span>Create Bag Batch (Stays in Loose Pool Until You Transfer)</span>
+                  </div>
 
-              ${canConvert ? `
-                <div class="space-y-2 pt-1">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <label class="text-[11px] font-bold text-slate-600">Pack Into Shop:</label>
-                    <select id="conv-shop-select-${entry.commodityId}" class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-slate-300 text-xs font-bold bg-white text-slate-800">
-                      ${(this.state.masters.shops || []).map(s => `<option value="${s.id}" ${s.id === (entry.primaryShopId || this.filters.shopId || 'shop_mc') ? 'selected' : ''}>${this.escape(s.name)} (${this.escape(s.city)})</option>`).join('')}
-                    </select>
-                  </div>
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-1.5">
-                      <label class="text-[11px] font-bold text-slate-600">50 kg Bags:</label>
-                      <input type="number" id="conv-bags-input-${entry.commodityId}" min="1" max="${entry.convertible50KgBags}" value="${entry.convertible50KgBags}"
-                        class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-xs font-mono font-bold text-center bg-white">
-                      <button type="button" onclick="app.convertLooseTo50KgBags('${entry.commodityId}', false)"
-                        class="px-2.5 py-1.5 rounded-lg border border-amber-400 bg-white hover:bg-amber-50 text-amber-900 text-xs font-bold transition">
-                        Convert Custom
-                      </button>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label for="conv-batch-id-${cid}" class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Custom Batch / Lot No. *</label>
+                      <input type="text" id="conv-batch-id-${cid}" value="${this.escape(suggestedBatch)}" oninput="app.updateLooseConvPreview('${cid}')"
+                        placeholder="e.g. ${this.escape(suggestedBatch)} or BATCH-01"
+                        class="w-full px-2.5 py-1.5 rounded-lg border border-purple-300 text-xs font-mono font-bold uppercase bg-purple-50/30 focus:bg-white text-slate-900">
                     </div>
-                    <button type="button" onclick="app.convertLooseTo50KgBags('${entry.commodityId}', true)"
-                      class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition flex items-center gap-1.5">
-                      <i data-lucide="package-plus" class="w-3.5 h-3.5"></i>
-                      <span>Convert All (${entry.convertible50KgBags} × 50kg @ ${unitKg}kg)</span>
-                    </button>
+
+                    <div>
+                      <label for="conv-unit-select-${cid}" class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Bag Weight (Standard or Custom) *</label>
+                      <div class="flex items-center gap-1.5">
+                        <select id="conv-unit-select-${cid}" onchange="app.handleLooseUnitSelectChange('${cid}')" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-bold bg-white text-slate-800">
+                          <option value="49" ${!isCustomMode && unitKg === 49 ? 'selected' : ''}>49 kg Net / 50 kg Bag (-1kg)</option>
+                          <option value="48.5" ${!isCustomMode && unitKg === 48.5 ? 'selected' : ''}>48.5 kg Net / 50 kg Bag (-1.5kg)</option>
+                          <option value="50" ${!isCustomMode && unitKg === 50 ? 'selected' : ''}>50 kg Flat / 50 kg Bag</option>
+                          <option value="25" ${!isCustomMode && unitKg === 25 ? 'selected' : ''}>25 kg Bag</option>
+                          <option value="30" ${!isCustomMode && unitKg === 30 ? 'selected' : ''}>30 kg Bag</option>
+                          <option value="100" ${!isCustomMode && unitKg === 100 ? 'selected' : ''}>100 kg Quintal Bag</option>
+                          <option value="custom" ${isCustomMode ? 'selected' : ''}>Custom Weight (kg)</option>
+                        </select>
+                        <div id="conv-custom-unit-wrap-${cid}" class="${isCustomMode ? 'flex items-center gap-1 flex-shrink-0' : 'hidden flex items-center gap-1 flex-shrink-0'}">
+                          <input type="number" step="0.1" min="0.1" id="conv-custom-unit-${cid}" value="${unitKg}" oninput="app.handleLooseCustomUnitInput('${cid}')"
+                            class="w-20 px-2 py-1.5 rounded-lg border border-amber-400 text-xs font-mono font-bold bg-white text-slate-900" placeholder="kg">
+                          <span class="text-[10px] font-bold text-slate-500">kg</span>
+                        </div>
+                      </div>
+                    </div>
                   </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div>
+                      <label for="conv-bags-input-${cid}" class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Number of Bags *</label>
+                      <div class="flex items-center gap-1.5">
+                        <input type="number" id="conv-bags-input-${cid}" min="1" step="1" value="${defaultBags}" oninput="app.updateLooseConvPreview('${cid}')"
+                          class="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono font-bold text-center bg-white text-slate-900">
+                        <button type="button" onclick="app.fillMaxLooseBags('${cid}')"
+                          class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold transition">
+                          Max
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label for="conv-notes-${cid}" class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Batch Notes (Optional)</label>
+                      <input type="text" id="conv-notes-${cid}" placeholder="e.g. Cleaned & stitched"
+                        class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold bg-white text-slate-900">
+                    </div>
+                  </div>
+
+                  <div id="conv-live-preview-${cid}" class="text-[11px] font-bold px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+                    Ready to pack
+                  </div>
+
+                  <button type="button" onclick="app.convertLooseToBatch('${cid}')"
+                    class="w-full px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold shadow-xs transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="package-plus" class="w-4 h-4"></i>
+                    <span>Convert to Batch (Keep in Shop Owner Loose Pool)</span>
+                  </button>
                 </div>
               ` : `
-                <div class="text-xs text-slate-500 font-semibold text-center py-1">
-                  ${entry.availableKg > 0 ? `Need ${neededKg} kg more to pack next 50 kg bag (@ ${unitKg} kg net).` : 'All loose stock converted to 50 kg bags!'}
+                <div class="text-xs text-slate-500 font-semibold text-center py-2 bg-white rounded-xl border border-slate-200">
+                  All collected loose stock (${entry.totalCollectedKg} kg) has been converted into batches. ${entry.inPoolBatchCount > 0 ? `Transfer your ${entry.inPoolBatchCount} waiting batch(es) below to your chosen shop floor.` : ''}
                 </div>
               `}
             </div>
           `;
         }).join('');
+        entries.forEach(entry => {
+          if (entry.availableKg > 0) this.updateLooseConvPreview(entry.commodityId);
+        });
       }
 
-      // Detailed Source Loose Stock Audit List
-      const looseLots = this.state.inwardLots.filter(l => (l.residualLooseKg || 0) > 0 && this.matchesFilter(l, 'lot'));
+      // Step 1B: Converted Batches Waiting in Shop Owner Loose Pool (Not Yet Moved to Floor)
+      const activeBatches = (this.state.looseBatches || []).filter(b => (b.bags || 0) > 0 && this.matchesFilter(b, 'looseBatch'));
+      const batchesBody = document.getElementById('shop-loose-batches-body');
+      const batchesPill = document.getElementById('shop-loose-batches-pill');
+      const totalBatchBags = activeBatches.reduce((s, b) => s + (parseInt(b.bags, 10) || 0), 0);
+      const totalBatchKg = this.round2(activeBatches.reduce((s, b) => s + (parseFloat(b.totalKg) || this.calcNetKg(b.bags, b.bagSizeKg || 50)), 0));
+      if (batchesPill) batchesPill.textContent = `${activeBatches.length} Batch(es) (${totalBatchBags} Bags • ${totalBatchKg} kg)`;
+
+      if (batchesBody) {
+        if (activeBatches.length === 0) {
+          batchesBody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">No converted batches currently waiting in Shop Owner Loose Pool.</td></tr>`;
+        } else {
+          batchesBody.innerHTML = activeBatches.map(b => {
+            const comm = this.state.masters.commodities.find(c => c.id === b.commodityId) || { name: 'Unknown' };
+            const bagSize = b.bagSizeKg || 50;
+            const totalKg = b.totalKg || this.calcNetKg(b.bags, bagSize);
+            const movedCount = Math.max(0, (b.originalBags || b.bags) - b.bags);
+            return `
+              <tr class="hover:bg-purple-50/30 transition">
+                <td class="py-2.5 px-3">
+                  <button type="button" onclick="app.openMovementHistoryModal('batch', '${b.id}')" title="View Batch History" class="shop-lot-badge cursor-pointer hover:ring-2 hover:ring-purple-500 transition">${this.escape(b.batchNumber)}</button>
+                </td>
+                <td class="py-2.5 px-3 text-xs text-slate-600">${this.formatDateTime(b.dateTime)}</td>
+                <td class="py-2.5 px-3 font-semibold text-slate-800">${this.escape(comm.name)}</td>
+                <td class="py-2.5 px-3 text-center">
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-900 border border-purple-200 font-mono">
+                    ${b.bags} Bag(s) × ${bagSize} kg = ${totalKg} kg
+                  </span>
+                  ${movedCount > 0 ? `<span class="block text-[10px] text-cyan-700 font-bold mt-0.5">${movedCount} of ${b.originalBags} bags already moved to floor</span>` : ''}
+                  ${b.notes ? `<span class="block text-[10px] text-slate-500 mt-0.5">${this.escape(b.notes)}</span>` : ''}
+                </td>
+                <td class="py-2.5 px-3">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-200">In Shop Owner Loose Pool</span>
+                  <span class="block text-[10px] text-slate-500 mt-0.5">Not moved to shop floor yet</span>
+                </td>
+                <td class="py-2.5 px-3 text-right space-x-1 whitespace-nowrap">
+                  <button type="button" onclick="app.openTransferModal('batch', '${b.id}')" title="Transfer Batch to Desired Shop Floor"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition shadow-xs">
+                    <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i> Transfer to Floor
+                  </button>
+                  <button type="button" onclick="app.openEditLooseBatchModal('${b.id}')" title="Edit Batch"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold text-xs transition">
+                    <i data-lucide="edit-3" class="w-3 h-3"></i> Edit
+                  </button>
+                  <button type="button" onclick="app.deleteLooseBatch('${b.id}')" title="Unconvert &amp; Return kg to Loose Pool"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-bold text-xs transition">
+                    <i data-lucide="trash-2" class="w-3 h-3"></i>
+                  </button>
+                </td>
+              </tr>
+            `;
+          }).join('');
+        }
+      }
+
+      // Detailed Source Loose Stock Audit List (both Farmer/Market residual loose AND Direct Loose Purchases)
+      const looseLots = this.state.inwardLots
+        .filter(l => (parseFloat(l.residualLooseKg) || 0) > 0 && this.matchesFilter(l, 'lot'))
+        .map(l => ({
+          kind: 'lot',
+          id: l.lotId,
+          refBadge: l.lotId,
+          dateTime: l.weighedDateTime || l.arrivalDateTime,
+          shopId: l.currentShopId,
+          ownerName: this.getOwnerDisplay(l).name,
+          commodityId: l.commodityId,
+          kg: parseFloat(l.residualLooseKg) || 0
+        }));
+      const looseBuys = (this.state.loosePurchases || [])
+        .filter(lp => (parseFloat(lp.kg) || 0) > 0 && this.matchesFilter(lp, 'loosePurchase'))
+        .map(lp => ({
+          kind: 'loosePurchase',
+          id: lp.id,
+          refBadge: 'LOOSE-BUY',
+          dateTime: lp.dateTime,
+          shopId: lp.shopId,
+          ownerName: `${lp.sellerName || 'Loose Seller'}${lp.ratePerQtl > 0 ? ` (@ ₹${lp.ratePerQtl}/Qtl)` : ''}`,
+          commodityId: lp.commodityId,
+          kg: parseFloat(lp.kg) || 0
+        }));
+      const sourceEntries = [...looseLots, ...looseBuys].sort((a, b) => String(b.dateTime || '').localeCompare(String(a.dateTime || '')));
       const sourceBody = document.getElementById('shop-loose-source-body');
       let sourceSum = 0;
-      looseLots.forEach(l => { sourceSum += (l.residualLooseKg || 0); });
+      sourceEntries.forEach(item => { sourceSum += item.kg; });
+      sourceSum = this.round2(sourceSum);
       document.getElementById('shop-loose-source-total-pill').textContent = `${sourceSum} kg Collected (Shop Owner)`;
 
-      if (looseLots.length === 0) {
+      if (sourceEntries.length === 0) {
         sourceBody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-400 text-xs">No loose stock entries found.</td></tr>`;
       } else {
-        sourceBody.innerHTML = looseLots.map(l => {
-          const owner = this.getOwnerDisplay(l);
-          const comm = this.state.masters.commodities.find(c => c.id === l.commodityId) || { name: 'Unknown' };
+        sourceBody.innerHTML = sourceEntries.map(item => {
+          const comm = this.state.masters.commodities.find(c => c.id === item.commodityId) || { name: 'Unknown' };
+          const actionBtn = item.kind === 'lot'
+            ? `<button onclick="app.openEditLotModal('${item.id}')" title="Edit Lot &amp; Loose Weight" class="ml-2 p-1 rounded border border-slate-200 hover:bg-slate-100 text-slate-600"><i data-lucide="edit-3" class="w-3 h-3"></i></button>`
+            : `<button onclick="app.deleteLoosePurchase('${item.id}')" title="Delete Loose Purchase" class="ml-2 p-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700"><i data-lucide="trash-2" class="w-3 h-3"></i></button>`;
           return `
             <tr class="hover:bg-slate-50">
-              <td class="py-2 px-3"><span class="lot-badge">${l.lotId}</span></td>
-              <td class="py-2 px-3 text-slate-500">${this.formatDate(l.weighedDateTime || l.arrivalDateTime)}</td>
-              <td class="py-2 px-3">${this.getShopBadgeHtml(l.currentShopId)}</td>
-              <td class="py-2 px-3 text-slate-700 font-semibold">${this.escape(owner.name)}</td>
+              <td class="py-2 px-3"><span class="${item.kind === 'lot' ? 'lot-badge' : 'shop-lot-badge'}">${this.escape(item.refBadge)}</span></td>
+              <td class="py-2 px-3 text-slate-500">${this.formatDate(item.dateTime)}</td>
+              <td class="py-2 px-3">${this.getShopBadgeHtml(item.shopId)}</td>
+              <td class="py-2 px-3 text-slate-700 font-semibold">${this.escape(item.ownerName)}</td>
               <td class="py-2 px-3">${this.escape(comm.name)}</td>
-              <td class="py-2 px-3 text-right"><span class="loose-badge">+ ${l.residualLooseKg} kg</span></td>
+              <td class="py-2 px-3 text-right"><span class="loose-badge">+ ${item.kg} kg</span></td>
               <td class="py-2 px-3 text-right font-bold text-amber-800">
                 SHOP OWNER
-                <button onclick="app.openEditLotModal('${l.lotId}')" title="Edit Lot & Loose Weight" class="ml-2 p-1 rounded border border-slate-200 hover:bg-slate-100 text-slate-600">
-                  <i data-lucide="edit-3" class="w-3 h-3"></i>
-                </button>
+                ${actionBtn}
               </td>
             </tr>
           `;
         }).join('');
       }
 
-      // Section C: Shop Owner Converted 50 kg Bags Stock
+      // Section C: Shop Owner Converted Bags on Shop Floor
       const shopLots = (this.state.shopStockLots || []).filter(sl => this.matchesFilter(sl, 'shopLot'));
       const shopBody = document.getElementById('shop-converted-bags-body');
       const shopBadge = document.getElementById('shop-converted-badge');
-      if (shopBadge) shopBadge.textContent = `${shopLots.length} Converted Batch(es)`;
+      if (shopBadge) shopBadge.textContent = `${shopLots.length} Floor Batch(es)`;
 
       if (shopLots.length === 0) {
-        shopBody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 text-xs">No converted 50 kg Shop Stock bags yet. Use "Convert All to 50 kg Bags" above to convert your loose stock!</td></tr>`;
+        shopBody.innerHTML = `<tr><td colspan="9" class="text-center py-8 text-slate-400 text-xs">No converted bags moved to a Shop Floor yet. Convert loose stock into a batch above, then click "Transfer to Floor" to move it onto your chosen shop floor.</td></tr>`;
       } else {
         shopBody.innerHTML = shopLots.map(sl => {
           const comm = this.state.masters.commodities.find(c => c.id === sl.commodityId) || { name: 'Unknown' };
@@ -5416,8 +6285,8 @@
               : `<span class="text-slate-300 text-xs">--</span>`);
 
           const actionsCol = (sl.status === 'Weighed (Not Sold)'
-            ? `<button onclick="app.openTransferModal('shop', '${sl.id}')" title="Transfer 50kg Batch" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition">
-                <i data-lucide="arrow-left-right" class="w-3 h-3"></i>
+            ? `<button onclick="app.openTransferModal('shop', '${sl.id}')" title="Move to Another Shop / Floor / Godown" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition">
+                <i data-lucide="arrow-left-right" class="w-3 h-3"></i> Move
               </button>
               <button onclick="app.redirectToBillingPortal('shop', '${sl.id}')" title="Sell &amp; Open APMC Billing Portal" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition">
                 <i data-lucide="indian-rupee" class="w-3 h-3"></i> ${this.isPickMode ? 'Select for Bill' : 'Sell'}
@@ -5432,7 +6301,7 @@
 
           return `
             <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-4"><span class="shop-lot-badge">${sl.shopLotId}</span></td>
+              <td class="py-3 px-4"><button type="button" onclick="app.openMovementHistoryModal('shop', '${sl.id}')" title="View Full Batch History" class="shop-lot-badge cursor-pointer hover:ring-2 hover:ring-amber-500 transition">${this.escape(sl.shopLotId)}</button></td>
               <td class="py-3 px-4 text-xs text-slate-600">${this.formatDateTime(sl.dateTime)}</td>
               <td class="py-3 px-4">
                 ${this.getShopBadgeHtml(sl.shopId, sl.originShopId)}
@@ -5478,7 +6347,7 @@
             refId: sl.id,
             code: sl.shopLotId,
             badgeCls: 'shop-lot-badge',
-            owner: { name: 'SHOP OWNER (50kg)' },
+            owner: { name: `SHOP OWNER (${this.formatBagNetDesc(sl.bagSizeKg || 50)})` },
             commodityId: sl.commodityId,
             originShopId: sl.originShopId,
             currentShopId: sl.shopId,
@@ -5877,7 +6746,7 @@
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(inwardRows.length ? inwardRows : [{ Info: 'Empty' }]), 'Inward_Stock_Ledger');
 
-      // Sheet 2: Shop Stock (Converted 50 kg Loose Bags)
+      // Sheet 2: Shop Stock (Converted Loose Bags on Shop Floor)
       const shopRows = (this.state.shopStockLots || []).map(sl => {
         const shop = this.getShop(sl.shopId);
         const loc = this.state.masters.locations.find(item => item.id === sl.locationId) || { name: 'Shop Floor' };
@@ -5887,10 +6756,10 @@
           'Shop Lot ID': sl.shopLotId,
           'Current Shop / Yard': `${shop.name} (${shop.city})`,
           'Storage Location': loc.name,
-          'Converted Date': sl.dateTime,
+          'Date': sl.dateTime,
           'Owner': 'SHOP OWNER (Loose Conv.)',
           'Commodity': comm.name,
-          '50 kg Bags': sl.bags,
+          'Bags': sl.bags,
           'Net kg / Bag': sl.bagSizeKg || 50,
           'Total Net kg': sl.totalKg,
           'Status': sl.status,
@@ -5898,7 +6767,7 @@
           'Shop Bill No.': sl.billNumber || ''
         };
       });
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shopRows.length ? shopRows : [{ Info: 'No shop converted bags' }]), 'Shop_50kg_Converted_Stock');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(shopRows.length ? shopRows : [{ Info: 'No shop converted bags' }]), 'Shop_Converted_Floor_Stock');
 
       // Sheet 3: Inter-Shop & Godown Transfers
       const transferRows = (this.state.stockTransfers || []).map(t => {
@@ -5934,9 +6803,10 @@
           'Credited To': 'SHOP OWNER',
           'Commodity': comm.name,
           'Total Loose Collected (kg)': entry.totalCollectedKg,
-          'Converted to 50kg (kg)': entry.totalConvertedKg,
-          'Unconverted Loose Balance (kg)': entry.availableKg,
-          'Convertible 50kg Bags': entry.convertible50KgBags
+          'Total Converted (kg)': entry.totalConvertedKg,
+          'Batches in Loose Pool (kg)': entry.inPoolBatchKg,
+          'Moved to Shop Floor (kg)': entry.movedToFloorKg,
+          'Unconverted Loose Balance (kg)': entry.availableKg
         };
       });
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(poolRows.length ? poolRows : [{ Info: 'Empty' }]), 'Shop_Owner_Loose_Pool');

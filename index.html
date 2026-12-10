@@ -47,7 +47,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="style.css?v=10.0">
+  <link rel="stylesheet" href="style.css?v=13.0">
 </head>
 <body class="bg-gradient-to-br from-slate-50 via-slate-100/50 to-emerald-50/40 text-slate-900 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-600 selection:text-white tabular-nums">
 
@@ -355,7 +355,7 @@
             <div class="text-lg sm:text-xl font-extrabold text-indigo-900 leading-tight">
               <span id="kpi-weighed-unsold-bags">0</span> <span class="text-xs font-semibold text-indigo-600">bags in shop</span>
             </div>
-            <div class="text-[11px] text-slate-500 truncate" id="kpi-weighed-unsold-sub">0 farmer + 0 shop (50kg)</div>
+            <div class="text-[11px] text-slate-500 truncate" id="kpi-weighed-unsold-sub">0 farmer + 0 shop floor</div>
           </div>
         </div>
 
@@ -383,7 +383,7 @@
             <div class="text-lg sm:text-xl font-extrabold text-slate-900 leading-tight">
               <span id="kpi-loose-kg">0</span> <span class="text-xs font-semibold text-slate-500">kg</span>
             </div>
-            <div class="text-[11px] text-slate-500 truncate" id="kpi-loose-conv-sub">0 × 50kg convertible</div>
+            <div class="text-[11px] text-slate-500 truncate" id="kpi-loose-conv-sub">0 kg unconverted • 0 batch in pool</div>
           </div>
         </div>
       </section>
@@ -541,23 +541,51 @@
           </div>
         </div>
 
-        <!-- SECTION B: SHOP OWNER LOOSE STOCK POOL & 50KG CONVERSION -->
+        <!-- SECTION B: SHOP OWNER LOOSE STOCK POOL & CUSTOM/STANDARD BAG CONVERSION -->
         <div class="bg-white rounded-2xl border border-amber-200/90 shadow-xs overflow-hidden min-w-0 max-w-full">
           <div class="p-4 sm:p-5 border-b border-amber-100 bg-amber-50/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <div class="flex flex-wrap items-center gap-2">
                 <i data-lucide="wheat" class="w-4 h-4 text-amber-700"></i>
-                <h2 class="text-base font-bold text-slate-900">Shop Owner Loose Stock (kg) & Convert to 50 kg Bags</h2>
+                <h2 class="text-base font-bold text-slate-900">Shop Owner Loose Stock Pool (kg) &amp; Convert to Bags</h2>
               </div>
-              <p class="text-xs text-slate-600">All residual loose stock from farmer weighings is credited to the <strong>Shop Owner</strong>. Inspect all loose kg below and convert into standard 50 kg bags.</p>
+              <p class="text-xs text-slate-600">All residual loose stock &amp; loose purchases are credited to the <strong>Shop Owner Loose Pool</strong>. Convert into bags of your <strong>custom or standard weights</strong> with a custom Batch/Lot No. — converted batches stay in this pool until you manually transfer them to a shop floor.</p>
             </div>
             <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-200">Credited to: SHOP OWNER</span>
           </div>
 
           <div class="p-4 sm:p-5 space-y-5">
-            <!-- Step 1: Loose Stock Summary & Conversion Controls -->
-            <div id="shop-loose-conversion-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Step 1: Loose Stock Summary & Manual Batch Conversion Controls -->
+            <div id="shop-loose-conversion-cards" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <!-- Rendered dynamically per commodity -->
+            </div>
+
+            <!-- Step 1B: Converted Batches Waiting in Shop Owner Loose Pool (Not Yet Moved to Floor) -->
+            <div class="border border-purple-200 rounded-xl overflow-hidden bg-purple-50/20">
+              <div class="px-4 py-2.5 bg-purple-50/80 border-b border-purple-200 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-xs font-extrabold text-purple-950 uppercase tracking-wider">Converted Batches in Shop Owner Loose Pool (Not Moved to Floor Yet)</h3>
+                  <p class="text-[11px] text-purple-800/80">Converted bags remain here in the Shop Owner Loose Pool until you authorize a transfer to your chosen Shop Floor.</p>
+                </div>
+                <span id="shop-loose-batches-pill" class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-purple-100 text-purple-900 border border-purple-200">0 Batches (0 kg)</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead>
+                    <tr class="bg-slate-50/80 border-b border-slate-200 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+                      <th class="py-2.5 px-3">Batch / Lot No.</th>
+                      <th class="py-2.5 px-3">Converted Date</th>
+                      <th class="py-2.5 px-3">Commodity</th>
+                      <th class="py-2.5 px-3 text-center">Packed Bags &amp; Weight</th>
+                      <th class="py-2.5 px-3">Pool Status</th>
+                      <th class="py-2.5 px-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="shop-loose-batches-body" class="divide-y divide-slate-100 bg-white">
+                    <!-- Dynamically populated -->
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <!-- Step 2: Detailed Source Loose Stock Audit List (See all loose stocks first!) -->
@@ -570,10 +598,10 @@
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr class="bg-slate-50/70 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider sticky top-0">
-                      <th class="py-2 px-3">Lot ID</th>
-                      <th class="py-2 px-3">Weighed Date</th>
+                      <th class="py-2 px-3">Lot ID / Ref</th>
+                      <th class="py-2 px-3">Weighed / Buy Date</th>
                       <th class="py-2 px-3">Shop / Yard</th>
-                      <th class="py-2 px-3">From Owner Lot</th>
+                      <th class="py-2 px-3">From Owner / Seller</th>
                       <th class="py-2 px-3">Commodity</th>
                       <th class="py-2 px-3 text-right">Loose Weight (kg)</th>
                       <th class="py-2 px-3 text-right">Credited Account</th>
@@ -588,12 +616,12 @@
           </div>
         </div>
 
-        <!-- SECTION C: SHOP OWNER CONVERTED 50 KG BAGS (IN SHOP STOCK -> SOLD) -->
+        <!-- SECTION C: SHOP OWNER CONVERTED BAGS ON SHOP FLOOR (IN SHOP STOCK -> SOLD) -->
         <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden min-w-0 max-w-full">
           <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h2 class="text-base font-bold text-slate-900">Shop Owner Converted 50 kg Bags (Shop Stock & Sales)</h2>
-              <p class="text-xs text-slate-500">50 kg bags packed from Shop Owner loose stock. Tracked as Weighed (Not Sold) until sold to an APMC buyer with Bill No.</p>
+              <h2 class="text-base font-bold text-slate-900">Shop Owner Converted Bags on Shop Floor (Ready to Sell &amp; Sales)</h2>
+              <p class="text-xs text-slate-500">Converted batches moved by you onto a Shop Floor or Godown. Tracked as Weighed (Not Sold) until sold to an APMC buyer with Bill No.</p>
             </div>
             <span id="shop-converted-badge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-200">0 Batches</span>
           </div>
@@ -1965,7 +1993,7 @@
       <div class="flex items-center justify-between pb-3 border-b border-slate-100">
         <div>
           <h3 class="text-base font-extrabold text-slate-900">Edit Shop Stock Entry (All Columns)</h3>
-          <p class="text-xs text-slate-500">Edit converted 50 kg Shop Stock batch, status, buyer, or bill number</p>
+          <p class="text-xs text-slate-500">Edit converted Shop Stock batch, status, buyer, or bill number</p>
         </div>
         <button onclick="app.closeModal('modal-edit-shoplot')" class="text-slate-400 hover:text-slate-600 p-1">
           <i data-lucide="x" class="w-5 h-5"></i>
@@ -1996,8 +2024,8 @@
             <input type="number" min="1" id="edit-shoplot-bags" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
           </div>
           <div>
-            <label for="edit-shoplot-bagsize" class="block text-xs font-bold text-slate-700 uppercase mb-1">Net kg / 50kg Bag *</label>
-            <input type="number" min="1" step="0.5" id="edit-shoplot-bagsize" required value="49" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
+            <label for="edit-shoplot-bagsize" class="block text-xs font-bold text-slate-700 uppercase mb-1">Net kg / Bag *</label>
+            <input type="number" min="0.1" step="0.1" id="edit-shoplot-bagsize" required value="49" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
           </div>
         </div>
 
@@ -2061,6 +2089,79 @@
   </div>
 
   <!-- ========================================== -->
+  <!-- MODAL: EDIT LOOSE POOL CONVERTED BATCH     -->
+  <!-- ========================================== -->
+  <div id="modal-edit-loose-batch" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-100 space-y-4 my-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">Edit Loose Pool Converted Batch</h3>
+          <p class="text-xs text-slate-500">Update Batch / Lot Number, bag weight, bag count, or notes while in Shop Owner Loose Pool</p>
+        </div>
+        <button onclick="app.closeModal('modal-edit-loose-batch')" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="form-edit-loose-batch" onsubmit="app.handleEditLooseBatchSubmit(event)" class="space-y-4">
+        <input type="hidden" id="edit-lbatch-id">
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-lbatch-code" class="block text-xs font-bold text-slate-700 uppercase mb-1">Batch / Lot Number *</label>
+            <input type="text" id="edit-lbatch-code" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold uppercase bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+          <div>
+            <label for="edit-lbatch-datetime" class="block text-xs font-bold text-slate-700 uppercase mb-1">Converted Date &amp; Time *</label>
+            <input type="datetime-local" id="edit-lbatch-datetime" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-slate-500">Commodity:</span>
+            <strong id="edit-lbatch-comm" class="text-slate-900 ml-1">--</strong>
+          </div>
+          <div>
+            <span class="text-slate-500">Max Available Pool Limit:</span>
+            <strong id="edit-lbatch-maxkg" class="font-mono text-amber-900 ml-1">0 kg</strong>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="edit-lbatch-bags" class="block text-xs font-bold text-slate-700 uppercase mb-1">Bags in Pool *</label>
+            <input type="number" min="1" step="1" id="edit-lbatch-bags" required oninput="app.updateEditLooseBatchPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+          <div>
+            <label for="edit-lbatch-bagsize" class="block text-xs font-bold text-slate-700 uppercase mb-1">Net kg / Bag *</label>
+            <input type="number" min="0.1" step="0.1" id="edit-lbatch-bagsize" required oninput="app.updateEditLooseBatchPreview()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-mono font-bold bg-slate-50 focus:bg-white text-slate-900">
+          </div>
+        </div>
+
+        <div id="edit-lbatch-preview" class="text-xs font-mono font-bold text-center p-2 rounded-xl bg-purple-50 text-purple-900 border border-purple-200">
+          Total: 0 kg
+        </div>
+
+        <div>
+          <label for="edit-lbatch-notes" class="block text-xs font-bold text-slate-700 uppercase mb-1">Notes</label>
+          <input type="text" id="edit-lbatch-notes" placeholder="Optional batch notes" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <button type="button" onclick="app.deleteLooseBatchFromModal()" class="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold flex items-center gap-1">
+            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Unconvert &amp; Delete
+          </button>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="app.closeModal('modal-edit-loose-batch')" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 text-xs font-bold hover:bg-slate-50">Cancel</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold shadow-sm">Save Batch</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
   <!-- MODAL: INTER-SHOP / GODOWN STOCK TRANSFER  -->
   <!-- ========================================== -->
   <div id="modal-transfer" class="app-modal fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
@@ -2115,6 +2216,12 @@
           </div>
         </div>
 
+        <div id="transfer-dest-lot-wrap" class="hidden">
+          <label for="transfer-dest-lot" class="block text-xs font-bold text-purple-800 uppercase tracking-wider mb-1">Shop Floor Lot / Batch Number *</label>
+          <input type="text" id="transfer-dest-lot" oninput="app.transferDestLotManuallyEdited = true" placeholder="e.g. SL-TR-01" class="w-full px-3 py-2 rounded-xl border border-purple-300 text-sm font-mono font-bold uppercase bg-purple-50/40 focus:bg-white text-slate-900">
+          <span class="block text-[10px] text-slate-500 mt-0.5">Batch/Lot number assigned on the destination shop floor (keep batch number or enter a custom lot number).</span>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
             <label for="transfer-bags" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Bags to Move *</label>
@@ -2139,6 +2246,7 @@
           <div>
             <label for="transfer-reason" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Transfer Reason *</label>
             <select id="transfer-reason" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-slate-50 focus:bg-white text-slate-900">
+              <option value="Move Converted Loose Batch to Shop Floor for Sale">Move Converted Loose Batch to Shop Floor for Sale</option>
               <option value="Better Rate in Destination APMC">Better Rate in Destination APMC</option>
               <option value="Shop Space Full - Move to Godown / Warehouse">Shop Space Full — Move to Godown / Warehouse</option>
               <option value="Bring Stock from Godown to Shop for Sale">Bring Stock from Godown to Shop for Sale</option>
@@ -2448,7 +2556,7 @@
   <!-- Toast Banner -->
   <div id="gtco-toast" class="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-sm z-[60] hidden px-4 py-2.5 rounded-xl shadow-lg text-xs font-bold text-white bg-slate-900"></div>
 
-  <script src="sync-engine.js?v=10.1"></script>
-  <script src="script.js?v=10.2"></script>
+  <script src="sync-engine.js?v=13.0"></script>
+  <script src="script.js?v=13.0"></script>
 </body>
 </html>

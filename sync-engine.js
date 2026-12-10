@@ -93,6 +93,8 @@
     if (!data || typeof data !== 'object') return false;
     return (Array.isArray(data.inwardLots) && data.inwardLots.length > 0) ||
       (Array.isArray(data.shopStockLots) && data.shopStockLots.length > 0) ||
+      (Array.isArray(data.looseBatches) && data.looseBatches.length > 0) ||
+      (Array.isArray(data.loosePurchases) && data.loosePurchases.length > 0) ||
       (Array.isArray(data.sales) && data.sales.length > 0) ||
       (Array.isArray(data.outwardDispatches) && data.outwardDispatches.length > 0) ||
       (Array.isArray(data.stockTransfers) && data.stockTransfers.length > 0);
