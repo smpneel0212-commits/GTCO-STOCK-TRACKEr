@@ -4987,8 +4987,11 @@
         }
 
         // Shop Bill No.
-        const billHtml = lot.status === 'Sold'
-          ? this.renderBillCell(lot.billNumber || '', 'farmer', lot.lotId, 'inw')
+        const billNumbers = partialList.length > 0
+          ? partialList.map(p => p.billNumber).filter(Boolean).join(', ')
+          : (lot.billNumber || '');
+        const billHtml = (lot.status === 'Sold' || partialList.length > 0) && billNumbers
+          ? this.renderBillCell(billNumbers, 'farmer', lot.lotId, 'inw')
           : `<span class="text-slate-300 text-xs">--</span>`;
 
         // Actions
