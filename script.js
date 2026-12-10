@@ -1685,7 +1685,16 @@
       }
 
       const comm = this.state.masters.commodities.find(c => c.id === commodityId);
-      const lotId = this.getNextLotId(commodityId);
+      const rawCustomLot = (document.getElementById('inward-lot-preview')?.value || '').trim();
+      const lotId = (rawCustomLot && rawCustomLot !== 'Select Commodity')
+        ? rawCustomLot.toUpperCase()
+        : this.getNextLotId(commodityId);
+      const lotExists = this.state.inwardLots.some(l => String(l.lotId || '').toLowerCase() === lotId.toLowerCase()) ||
+        (this.state.shopStockLots || []).some(s => String(s.shopLotId || '').toLowerCase() === lotId.toLowerCase());
+      if (lotExists) {
+        alert(`Lot ID "${lotId}" already exists (even if sold/moved, Lot IDs cannot be reused). Please enter a unique Lot ID.`);
+        return;
+      }
       const lotRecord = {
         lotId,
         originShopId: currentShopId,
@@ -4208,10 +4217,27 @@
 
       const trail = item.movementHistory || [];
       const container = document.getElementById('movement-timeline-body');
+      let html = '';
+
+      // 1. Arrival & Weighing Summary
+      const origBags = item.originalWeighedBags || item.weighedBags || item.unweighedBags || 0;
+      const weighedKg = item.originalWeighedNetKg || item.initialWeighedNetKg || 0;
+      const weighRate = item.weighedRatePerQtl || item.purchaseRatePerQtl || 0;
+      html += `
+        <div class="p-3 rounded-2xl border border-indigo-200 bg-indigo-50/50 space-y-1">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-900">Lot Summary: ${this.escape(labelId)}</div>
+          <div class="text-xs text-slate-700">
+            Inward: <strong>${item.unweighedBags || origBags} Bags</strong> (${this.formatDateTime(item.arrivalDateTime || item.dateTime)})
+            ${item.weighedDateTime ? ` • Weighed: <strong>${origBags} Bags (${weighedKg} kg Net)</strong> on ${this.formatDateTime(item.weighedDateTime)}` : ''}
+            ${weighRate > 0 ? ` • Weigh Rate: <strong>₹${weighRate}/Qtl</strong>` : ''}
+          </div>
+        </div>
+      `;
+
       if (trail.length === 0) {
-        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">No movement events recorded yet.</div>`;
+        html += `<div class="p-4 text-center text-xs text-slate-400">No movement events recorded yet.</div>`;
       } else {
-        container.innerHTML = trail.map((mv, idx) => {
+        html += trail.map((mv, idx) => {
           const toShop = mv.toShopId ? this.getShop(mv.toShopId) : null;
           const fromShop = mv.fromShopId ? this.getShop(mv.fromShopId) : null;
           const toLoc = mv.toLocationId ? this.state.masters.locations.find(l => l.id === mv.toLocationId) : null;
@@ -4233,6 +4259,27 @@
           `;
         }).join('');
       }
+
+      // 2. Sales History (Partial or Full) + Weight Difference
+      const partialSales = Array.isArray(item.partialSales) ? item.partialSales : [];
+      if (partialSales.length > 0 || item.status === 'Sold') {
+        const salesHtml = partialSales.length > 0
+          ? partialSales.map((p, idx) => `
+              <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-extrabold text-emerald-900">Sale Part ${idx + 1}: ${p.bags} Bags → ${this.escape(p.buyerName || 'Buyer')}</span>
+                  <span class="text-[11px] font-mono text-slate-500">${this.formatDateTime(p.soldDateTime)}</span>
+                </div>
+                <div class="text-[11px] font-mono text-slate-700">
+                  Bill #${this.escape(p.billNumber || '--')} • Sold ${p.soldNetKg} kg (Weighed ${p.weighedKg} kg${p.varianceKg ? `, Diff: ${p.varianceKg > 0 ? '+' : ''}${p.varianceKg} kg` : ', Exact'}) • Rate: ₹${p.ratePerQtl || 0}/Qtl
+                </div>
+              </div>
+            `).join('')
+          : `<div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-xs text-emerald-900 font-bold">Sold • Bill #${this.escape(item.billNumber || '--')} • Sold ${item.soldNetKg || item.currentNetKg || 0} kg (Weighed ${weighedKg} kg${item.weightVarianceKg ? `, Diff: ${item.weightVarianceKg > 0 ? '+' : ''}${item.weightVarianceKg} kg` : ''}) • ₹${item.ratePerQtl || 0}/Qtl</div>`;
+        html += `<div class="pt-2 border-t border-slate-200 mt-2 space-y-2"><div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">Sales &amp; Weight Difference History</div>${salesHtml}</div>`;
+      }
+
+      container.innerHTML = html;
 
       this.openModal('modal-movement-history');
     }
@@ -5144,7 +5191,7 @@
           const partialBills = partialList.map(p => p && p.billNumber).filter(Boolean).join(', ');
           return `
             <tr class="hover:bg-indigo-50/30 transition">
-              <td class="py-3 px-4"><span class="lot-badge">${lot.lotId}</span></td>
+              <td class="py-3 px-4"><button type="button" onclick="app.openMovementHistoryModal('lot', '${lot.lotId}')" title="View Full Lot History" class="lot-badge cursor-pointer hover:ring-2 hover:ring-brand-500 transition">${lot.lotId}</button></td>
               <td class="py-3 px-4 text-xs text-slate-600">${this.formatDateTime(lot.weighedDateTime)}</td>
               <td class="py-3 px-4 font-bold text-slate-900">
                 ${this.escape(owner.name)}
