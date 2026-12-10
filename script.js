@@ -531,15 +531,12 @@
     // -------------------------------------------------------------
     checkAuth() {
       this.initSyncEngine();
-      const isAuth = localStorage.getItem(AUTH_CONFIG.storageKey) === 'true';
-      if (isAuth) {
-        this.isAuthenticated = true;
-        this.showAppShell();
-        this.init();
-      } else {
-        this.isAuthenticated = false;
-        this.showLoginView();
-      }
+      this.isAuthenticated = true;
+      localStorage.setItem(AUTH_CONFIG.storageKey, 'true');
+      this.showAppShell();
+      this.init();
+      const sessionEntry = this.recordDeviceSession('Active');
+      this.sendLoginEmailAlert(sessionEntry);
     }
 
     showLoginView() {
