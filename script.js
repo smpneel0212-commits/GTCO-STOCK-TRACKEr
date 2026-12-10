@@ -71,12 +71,61 @@
       const urlParams = new URLSearchParams(window.location.search || '');
       this.isPickMode = urlParams.get('pickFor') === 'apmc-bills';
       this.bridgeChannel = null;
+      this._lastStorageRaw = '';
       try {
         if (typeof BroadcastChannel !== 'undefined') {
           this.bridgeChannel = new BroadcastChannel(GTCO_BRIDGE_CHANNEL);
         }
       } catch (e) {
         console.warn('BroadcastChannel unavailable', e);
+      }
+      this.initExternalSyncListeners();
+    }
+
+    initExternalSyncListeners() {
+      if (this._externalListenersAttached) return;
+      this._externalListenersAttached = true;
+
+      if (this.bridgeChannel) {
+        this.bridgeChannel.onmessage = (event) => {
+          const msg = event && event.data;
+          if (!msg || typeof msg !== 'object' || msg.source === 'gtco') return;
+          if (msg.type === 'GTCO_STATE_SYNC') {
+            if (msg.snapshot && typeof msg.snapshot === 'object' && Array.isArray(msg.snapshot.inwardLots)) {
+              const serialized = JSON.stringify(msg.snapshot);
+              if (serialized !== this._lastStorageRaw) {
+                localStorage.setItem(STORAGE_KEY, serialized);
+              }
+            }
+            this.syncFromExternalStorage(true);
+          }
+        };
+      }
+
+      if (typeof window !== 'undefined') {
+        window.addEventListener('storage', (event) => {
+          if (event.key === STORAGE_KEY) {
+            this.syncFromExternalStorage(true);
+          }
+        });
+        window.addEventListener('focus', () => {
+          this.syncFromExternalStorage(false);
+        });
+      }
+    }
+
+    syncFromExternalStorage(force = false) {
+      try {
+        const currentRaw = localStorage.getItem(STORAGE_KEY) || '';
+        if (!force && currentRaw === this._lastStorageRaw) return;
+        this.state = this.loadState();
+        if (this.isAuthenticated) {
+          this.populateFilterDropdowns();
+          this.renderAll();
+          this.initLucide();
+        }
+      } catch (e) {
+        console.warn('Could not refresh GTCO state from storage', e);
       }
     }
 
@@ -186,6 +235,7 @@
             const prevVer = parsed.schemaVersion || 0;
             const ready = this.ensureStateDefaults(parsed);
             if (prevVer < 7) localStorage.setItem(STORAGE_KEY, JSON.stringify(ready));
+            this._lastStorageRaw = localStorage.getItem(STORAGE_KEY) || '';
             return ready;
           }
         } catch (e) {
@@ -288,8 +338,10 @@
     }
 
     saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
-      this.broadcastBridgeMessage('GTCO_STATE_SYNC');
+      const serialized = JSON.stringify(this.state);
+      localStorage.setItem(STORAGE_KEY, serialized);
+      this._lastStorageRaw = serialized;
+      this.broadcastBridgeMessage('GTCO_STATE_SYNC', { source: 'gtco' });
       if (window.GtcoSyncEngine && !this._suppressCloudMark) {
         window.GtcoSyncEngine.markLocalChanged('gtco');
       }
@@ -5087,6 +5139,9 @@
           const initNetKg = this.getLotWeighedNetKg(lot);
           const weighRate = lot.weighedRatePerQtl || lot.purchaseRatePerQtl || 0;
           const moveVar = this.round2(netKg - initNetKg);
+          const partialList = Array.isArray(lot.partialSales) ? lot.partialSales : [];
+          const partialBagsSold = partialList.reduce((s, p) => s + (parseFloat(p && p.bags) || 0), 0);
+          const partialBills = partialList.map(p => p && p.billNumber).filter(Boolean).join(', ');
           return `
             <tr class="hover:bg-indigo-50/30 transition">
               <td class="py-3 px-4"><span class="lot-badge">${lot.lotId}</span></td>
@@ -5100,6 +5155,7 @@
                 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
                   ${lot.weighedBags} Bags (${netKg} kg Net)
                 </span>
+                ${partialList.length > 0 ? `<span class="block text-[10px] text-amber-700 font-bold mt-0.5">${partialBagsSold} Bags Sold in ${partialList.length} part(s)${partialBills ? ` · Bill #${this.escape(partialBills)}` : ''}</span>` : ''}
                 ${(unitKg === 49 || unitKg === 48.5 || weighRate > 0) ? `<span class="block text-[10px] text-indigo-700 font-semibold mt-0.5">${this.formatBagNetDesc(unitKg)}${weighRate > 0 ? ` • ₹${weighRate}/Qtl` : ''}</span>` : ''}
                 ${moveVar ? this.formatVarianceBadgeHtml(moveVar) : ''}
               </td>
@@ -5107,7 +5163,10 @@
                 ${this.getShopBadgeHtml(lot.currentShopId, lot.originShopId)}
                 <span class="block text-[11px] text-slate-600 mt-0.5">${this.escape(loc.name)}</span>
               </td>
-              <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Weighed — Not Sold</span></td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${partialList.length > 0 ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-amber-100 text-amber-800 border-amber-200'} border">${partialList.length > 0 ? `Partial Sale (${partialList.length})` : 'Weighed — Not Sold'}</span>
+                ${partialBills ? `<span class="block text-[10px] text-slate-600 font-mono mt-0.5">Bill #${this.escape(partialBills)}</span>` : ''}
+              </td>
               <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
                 <button onclick="app.openTransferModal('lot', '${lot.lotId}')" title="Transfer Between Shops / Godown" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition">
                   <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i> Move
@@ -5262,8 +5321,11 @@
           const packedNetKg = (sl.totalKg && sl.totalKg > 0) ? sl.totalKg : this.calcNetKg(sl.bags, unitSize);
           const soldNetKg = sl.soldNetKg > 0 ? sl.soldNetKg : packedNetKg;
           const slVar = this.round2(soldNetKg - (sl.initialWeighedNetKg > 0 ? sl.initialWeighedNetKg : packedNetKg));
+          const slPartial = Array.isArray(sl.partialSales) ? sl.partialSales : [];
+          const slPartBills = slPartial.map(p => p && p.billNumber).filter(Boolean).join(', ');
+          const slPartBags = slPartial.reduce((s, p) => s + (parseFloat(p && p.bags) || 0), 0);
           const weighedUnsoldCol = sl.status === 'Weighed (Not Sold)'
-            ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">${sl.bags} Bags (${this.formatBagNetDesc(unitSize)} = ${packedNetKg} kg Net)</span>`
+            ? `<div class="flex flex-col items-center gap-0.5"><span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">${sl.bags} Bags (${this.formatBagNetDesc(unitSize)} = ${packedNetKg} kg Net)</span>${slPartial.length > 0 ? `<span class="text-[10px] text-amber-700 font-bold">${slPartBags} Bags Sold (${slPartial.length} part · Bill #${this.escape(slPartBills)})</span>` : ''}</div>`
             : `<span class="text-slate-300 text-xs">--</span>`;
 
           const soldBuyerCol = sl.status === 'Sold'
@@ -5279,7 +5341,9 @@
 
           const billCol = sl.status === 'Sold'
             ? this.renderBillCell(sl.billNumber || '', 'shop', sl.id, 'shl')
-            : `<span class="text-slate-300 text-xs">--</span>`;
+            : (slPartBills
+              ? `<div class="text-[11px] font-mono font-bold text-amber-800">Part: #${this.escape(slPartBills)}</div>`
+              : `<span class="text-slate-300 text-xs">--</span>`);
 
           const actionsCol = (sl.status === 'Weighed (Not Sold)'
             ? `<button onclick="app.openTransferModal('shop', '${sl.id}')" title="Transfer 50kg Batch" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-xs transition">
