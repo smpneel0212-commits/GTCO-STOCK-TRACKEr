@@ -4980,10 +4980,6 @@
               ${partialList.map((p, idx) => `<div class="text-[10px] text-slate-600 font-mono">Part ${idx + 1}: ${p.bags}b → ${this.escape(p.buyerName || 'Buyer')} (#${this.escape(p.billNumber || '')}, ${p.soldNetKg} kg)</div>`).join('')}
             </div>
           `;
-        }
-              </div>
-            </div>
-          `;
         } else if (lot.status === 'Weighed (Not Sold)') {
           soldBuyerHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Weighed — Not Sold</span>`;
         } else {
