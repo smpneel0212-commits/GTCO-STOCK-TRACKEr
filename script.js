@@ -4182,6 +4182,24 @@
         }).join('');
       }
 
+      const partialSales = Array.isArray(item.partialSales) ? item.partialSales : [];
+      if (partialSales.length > 0 || item.status === 'Sold') {
+        const salesHtml = partialSales.length > 0
+          ? partialSales.map((p, idx) => `
+              <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-extrabold text-emerald-900">Sale Part ${idx + 1}: ${p.bags} Bags → ${this.escape(p.buyerName || 'Buyer')}</span>
+                  <span class="text-[11px] font-mono text-slate-500">${this.formatDateTime(p.soldDateTime)}</span>
+                </div>
+                <div class="text-[11px] font-mono text-slate-700">
+                  Bill #${this.escape(p.billNumber || '--')} • Sold ${p.soldNetKg} kg (Weighed ${p.weighedKg} kg${p.varianceKg ? `, ${p.varianceKg > 0 ? '+' : ''}${p.varianceKg} kg` : ''}) • ₹${p.ratePerQtl || 0}/Qtl
+                </div>
+              </div>
+            `).join('')
+          : `<div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-xs text-emerald-900 font-bold">Sold • Bill #${this.escape(item.billNumber || '--')} • ${item.soldNetKg || item.currentNetKg || 0} kg</div>`;
+        container.innerHTML += `<div class="pt-2 border-t border-slate-200 mt-2 space-y-2"><div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">Sales History (Same Lot ID)</div>${salesHtml}</div>`;
+      }
+
       this.openModal('modal-movement-history');
     }
 
@@ -5124,6 +5142,24 @@
         }).join('');
       }
 
+      const partialSales = Array.isArray(item.partialSales) ? item.partialSales : [];
+      if (partialSales.length > 0 || item.status === 'Sold') {
+        const salesHtml = partialSales.length > 0
+          ? partialSales.map((p, idx) => `
+              <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-extrabold text-emerald-900">Sale Part ${idx + 1}: ${p.bags} Bags → ${this.escape(p.buyerName || 'Buyer')}</span>
+                  <span class="text-[11px] font-mono text-slate-500">${this.formatDateTime(p.soldDateTime)}</span>
+                </div>
+                <div class="text-[11px] font-mono text-slate-700">
+                  Bill #${this.escape(p.billNumber || '--')} • Sold ${p.soldNetKg} kg (Weighed ${p.weighedKg} kg${p.varianceKg ? `, ${p.varianceKg > 0 ? '+' : ''}${p.varianceKg} kg` : ''}) • ₹${p.ratePerQtl || 0}/Qtl
+                </div>
+              </div>
+            `).join('')
+          : `<div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-xs text-emerald-900 font-bold">Sold • Bill #${this.escape(item.billNumber || '--')} • ${item.soldNetKg || item.currentNetKg || 0} kg</div>`;
+        container.innerHTML += `<div class="pt-2 border-t border-slate-200 mt-2 space-y-2"><div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">Sales History (Same Lot ID)</div>${salesHtml}</div>`;
+      }
+
       // Section B: Shop Owner Loose Stock Pool & 50 kg Bag Conversion
       const pool = this.getLoosePoolByCommodity();
       const convCardsContainer = document.getElementById('shop-loose-conversion-cards');
@@ -5209,6 +5245,24 @@
         }).join('');
       }
 
+      const partialSales = Array.isArray(item.partialSales) ? item.partialSales : [];
+      if (partialSales.length > 0 || item.status === 'Sold') {
+        const salesHtml = partialSales.length > 0
+          ? partialSales.map((p, idx) => `
+              <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-extrabold text-emerald-900">Sale Part ${idx + 1}: ${p.bags} Bags → ${this.escape(p.buyerName || 'Buyer')}</span>
+                  <span class="text-[11px] font-mono text-slate-500">${this.formatDateTime(p.soldDateTime)}</span>
+                </div>
+                <div class="text-[11px] font-mono text-slate-700">
+                  Bill #${this.escape(p.billNumber || '--')} • Sold ${p.soldNetKg} kg (Weighed ${p.weighedKg} kg${p.varianceKg ? `, ${p.varianceKg > 0 ? '+' : ''}${p.varianceKg} kg` : ''}) • ₹${p.ratePerQtl || 0}/Qtl
+                </div>
+              </div>
+            `).join('')
+          : `<div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-xs text-emerald-900 font-bold">Sold • Bill #${this.escape(item.billNumber || '--')} • ${item.soldNetKg || item.currentNetKg || 0} kg</div>`;
+        container.innerHTML += `<div class="pt-2 border-t border-slate-200 mt-2 space-y-2"><div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">Sales History (Same Lot ID)</div>${salesHtml}</div>`;
+      }
+
       // Detailed Source Loose Stock Audit List
       const looseLots = this.state.inwardLots.filter(l => (l.residualLooseKg || 0) > 0 && this.matchesFilter(l, 'lot'));
       const sourceBody = document.getElementById('shop-loose-source-body');
@@ -5239,6 +5293,24 @@
             </tr>
           `;
         }).join('');
+      }
+
+      const partialSales = Array.isArray(item.partialSales) ? item.partialSales : [];
+      if (partialSales.length > 0 || item.status === 'Sold') {
+        const salesHtml = partialSales.length > 0
+          ? partialSales.map((p, idx) => `
+              <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-extrabold text-emerald-900">Sale Part ${idx + 1}: ${p.bags} Bags → ${this.escape(p.buyerName || 'Buyer')}</span>
+                  <span class="text-[11px] font-mono text-slate-500">${this.formatDateTime(p.soldDateTime)}</span>
+                </div>
+                <div class="text-[11px] font-mono text-slate-700">
+                  Bill #${this.escape(p.billNumber || '--')} • Sold ${p.soldNetKg} kg (Weighed ${p.weighedKg} kg${p.varianceKg ? `, ${p.varianceKg > 0 ? '+' : ''}${p.varianceKg} kg` : ''}) • ₹${p.ratePerQtl || 0}/Qtl
+                </div>
+              </div>
+            `).join('')
+          : `<div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-xs text-emerald-900 font-bold">Sold • Bill #${this.escape(item.billNumber || '--')} • ${item.soldNetKg || item.currentNetKg || 0} kg</div>`;
+        container.innerHTML += `<div class="pt-2 border-t border-slate-200 mt-2 space-y-2"><div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">Sales History (Same Lot ID)</div>${salesHtml}</div>`;
       }
 
       // Section C: Shop Owner Converted 50 kg Bags Stock
@@ -5310,6 +5382,24 @@
             </tr>
           `;
         }).join('');
+      }
+
+      const partialSales = Array.isArray(item.partialSales) ? item.partialSales : [];
+      if (partialSales.length > 0 || item.status === 'Sold') {
+        const salesHtml = partialSales.length > 0
+          ? partialSales.map((p, idx) => `
+              <div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-extrabold text-emerald-900">Sale Part ${idx + 1}: ${p.bags} Bags → ${this.escape(p.buyerName || 'Buyer')}</span>
+                  <span class="text-[11px] font-mono text-slate-500">${this.formatDateTime(p.soldDateTime)}</span>
+                </div>
+                <div class="text-[11px] font-mono text-slate-700">
+                  Bill #${this.escape(p.billNumber || '--')} • Sold ${p.soldNetKg} kg (Weighed ${p.weighedKg} kg${p.varianceKg ? `, ${p.varianceKg > 0 ? '+' : ''}${p.varianceKg} kg` : ''}) • ₹${p.ratePerQtl || 0}/Qtl
+                </div>
+              </div>
+            `).join('')
+          : `<div class="p-3 rounded-2xl border border-emerald-200 bg-emerald-50/60 text-xs text-emerald-900 font-bold">Sold • Bill #${this.escape(item.billNumber || '--')} • ${item.soldNetKg || item.currentNetKg || 0} kg</div>`;
+        container.innerHTML += `<div class="pt-2 border-t border-slate-200 mt-2 space-y-2"><div class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-800">Sales History (Same Lot ID)</div>${salesHtml}</div>`;
       }
     }
 
