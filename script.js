@@ -1468,7 +1468,16 @@
       const sel = document.getElementById(`conv-unit-select-${commodityId}`);
       if (!sel) return;
       if (!this.looseConvUnitPrefs) this.looseConvUnitPrefs = {};
-      this.looseConvUnitPrefs[commodityId] = parseFloat(sel.value) || 49;
+      if (sel.value === 'custom') {
+        const customEl = document.getElementById(`conv-custom-unit-${commodityId}`);
+        const customVal = customEl ? (parseFloat(customEl.value) || 25) : 25;
+        this.looseConvUnitPrefs[commodityId] = customVal;
+        this.looseConvCustomMode = this.looseConvCustomMode || {};
+        this.looseConvCustomMode[commodityId] = true;
+      } else {
+        this.looseConvUnitPrefs[commodityId] = parseFloat(sel.value) || 49;
+        if (this.looseConvCustomMode) this.looseConvCustomMode[commodityId] = false;
+      }
       this.renderKPIs();
       this.renderShopStockView();
       this.initLucide();
@@ -2868,7 +2877,19 @@
     convertLooseTo50KgBags(commodityId, convertAll = true) {
       const unitSel = document.getElementById(`conv-unit-select-${commodityId}`);
       if (!this.looseConvUnitPrefs) this.looseConvUnitPrefs = {};
-      const unitKg = unitSel ? (parseFloat(unitSel.value) || 49) : (parseFloat(this.looseConvUnitPrefs[commodityId]) || 49);
+      let unitKg = parseFloat(this.looseConvUnitPrefs[commodityId]) || 49;
+      if (unitSel) {
+        if (unitSel.value === 'custom') {
+          const customEl = document.getElementById(`conv-custom-unit-${commodityId}`);
+          unitKg = customEl ? (parseFloat(customEl.value) || 0) : 0;
+          if (unitKg <= 0) {
+            alert('Please enter a valid custom bag weight (kg).');
+            return;
+          }
+        } else {
+          unitKg = parseFloat(unitSel.value) || 49;
+        }
+      }
       this.looseConvUnitPrefs[commodityId] = unitKg;
 
       const pool = this.getLoosePoolByCommodity()[commodityId];
@@ -5275,12 +5296,14 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
-                <label class="text-[11px] font-bold text-slate-600">Net kg / 50kg Bag:</label>
+                <label class="text-[11px] font-bold text-slate-600">Net kg / Bag:</label>
                 <select id="conv-unit-select-${entry.commodityId}" onchange="app.refreshLooseCardPreview('${entry.commodityId}')" class="flex-1 min-w-[160px] px-2 py-1 rounded-lg border border-amber-300 text-xs font-bold bg-white text-slate-800">
-                  <option value="49" ${unitKg === 49 ? 'selected' : ''}>49 kg Net / 50 kg Bag (Cleaned, -1 kg)</option>
-                  <option value="48.5" ${unitKg === 48.5 ? 'selected' : ''}>48.5 kg Net / 50 kg Bag (Unclean, -1.5 kg)</option>
-                  <option value="50" ${unitKg === 50 ? 'selected' : ''}>50 kg Flat / 50 kg Bag</option>
+                  <option value="49" ${!(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) && unitKg === 49 ? 'selected' : ''}>49 kg Net / 50 kg Bag (Cleaned, -1 kg)</option>
+                  <option value="48.5" ${!(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) && unitKg === 48.5 ? 'selected' : ''}>48.5 kg Net / 50 kg Bag (Unclean, -1.5 kg)</option>
+                  <option value="50" ${!(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) && unitKg === 50 ? 'selected' : ''}>50 kg Flat / 50 kg Bag</option>
+                  <option value="custom" ${(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) ? 'selected' : ''}>Custom Weight (kg / Bag)</option>
                 </select>
+                ${(this.looseConvCustomMode && this.looseConvCustomMode[entry.commodityId]) ? `<input type="number" step="0.5" min="1" id="conv-custom-unit-${entry.commodityId}" value="${unitKg}" onchange="app.refreshLooseCardPreview('${entry.commodityId}')" class="w-20 px-2 py-1 rounded-lg border border-amber-400 text-xs font-mono font-bold bg-white text-slate-900" placeholder="kg">` : ''}
               </div>
 
               ${canConvert ? `
