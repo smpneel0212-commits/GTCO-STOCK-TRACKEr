@@ -4934,34 +4934,56 @@
           const initNetKg = this.getLotWeighedNetKg(lot);
           const weighRate = lot.weighedRatePerQtl || lot.purchaseRatePerQtl || 0;
           const moveVar = this.round2(curNetKg - initNetKg);
+          const partialCount = Array.isArray(lot.partialSales) ? lot.partialSales.length : 0;
+          const partialBagsSold = partialCount > 0 ? lot.partialSales.reduce((s, p) => s + (parseFloat(p.bags) || 0), 0) : 0;
           weighedNotSoldHtml = `
             <div class="inline-flex flex-col items-center">
               <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-900 border border-indigo-200">
-                ${lot.weighedBags} Bags (${curNetKg} kg Net)
+                ${lot.weighedBags} Bags Left (${curNetKg} kg Net)
               </span>
+              ${partialCount > 0 ? `<span class="text-[10px] text-amber-700 font-bold mt-0.5">${partialBagsSold} Bags Sold in ${partialCount} part(s)</span>` : ''}
               <span class="text-[10px] text-indigo-600 font-semibold mt-0.5">In Shop • ${this.formatBagNetDesc(unitKg)}${weighRate > 0 ? ` • ₹${weighRate}/Qtl` : ''}</span>
               ${moveVar ? this.formatVarianceBadgeHtml(moveVar) : ''}
             </div>
           `;
         }
 
-        // Sold Status & Buyer
+        // Sold Status & Buyer (supports multi-part sales in the same row + overall gain/loss)
         let soldBuyerHtml = '';
+        const partialList = Array.isArray(lot.partialSales) ? lot.partialSales : [];
         if (lot.status === 'Sold') {
-          const weighedNetKg = this.getLotWeighedNetKg(lot);
+          const weighedNetKg = lot.originalWeighedNetKg > 0 ? this.round2(lot.originalWeighedNetKg) : this.getLotWeighedNetKg(lot);
           const soldNetKg = lot.soldNetKg > 0 ? this.round2(lot.soldNetKg) : weighedNetKg;
           const varianceKg = this.round2(soldNetKg - weighedNetKg);
           const weighRate = lot.weighedRatePerQtl || lot.purchaseRatePerQtl || 0;
+          const partsHtml = partialList.length > 1
+            ? `<div class="mt-1 space-y-0.5 border-t border-emerald-100 pt-1">${partialList.map((p, idx) => `<div class="text-[10px] text-slate-600 font-mono">Part ${idx + 1}: ${p.bags}b → ${this.escape(p.buyerName || 'Buyer')} (Bill #${this.escape(p.billNumber || '')}, ${p.soldNetKg} kg)</div>`).join('')}</div>`
+            : '';
           soldBuyerHtml = `
             <div class="flex flex-col gap-0.5">
               <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800">
                 <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600"></i>
-                Sold to: ${buyer ? this.escape(buyer.name) : 'Buyer'}
+                ${partialList.length > 1 ? `Sold in ${partialList.length} Parts` : `Sold to: ${buyer ? this.escape(buyer.name) : 'Buyer'}`}
               </span>
-              <span class="text-[10px] text-slate-600 font-mono">${lot.weighedBags} Bags (${soldNetKg} kg Sold${varianceKg ? ` vs ${weighedNetKg} kg wgh` : ` @ ${unitKg}kg`})${lot.residualLooseKg > 0 ? ` • +${lot.residualLooseKg}kg loose→Shop` : ''}</span>
+              <span class="text-[10px] text-slate-600 font-mono">${lot.originalWeighedBags || lot.weighedBags} Bags (${soldNetKg} kg Sold vs ${weighedNetKg} kg wgh)${lot.residualLooseKg > 0 ? ` • +${lot.residualLooseKg}kg loose→Shop` : ''}</span>
               <div class="flex flex-wrap items-center gap-1">
-                ${varianceKg ? this.formatVarianceBadgeHtml(varianceKg) : ''}
+                ${varianceKg ? this.formatVarianceBadgeHtml(varianceKg) : `<span class="text-[10px] text-emerald-700 font-semibold">Exact Weight (0 kg var)</span>`}
                 ${weighRate > 0 ? `<span class="text-[10px] text-slate-500">Weigh ₹${weighRate} → Sell ₹${lot.ratePerQtl || 0}</span>` : ''}
+              </div>
+              ${partsHtml}
+            </div>
+          `;
+        } else if (partialList.length > 0) {
+          soldBuyerHtml = `
+            <div class="flex flex-col gap-0.5">
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800">
+                <i data-lucide="clock" class="w-3.5 h-3.5 text-amber-600"></i>
+                Partial Sale (${partialList.length})
+              </span>
+              ${partialList.map((p, idx) => `<div class="text-[10px] text-slate-600 font-mono">Part ${idx + 1}: ${p.bags}b → ${this.escape(p.buyerName || 'Buyer')} (#${this.escape(p.billNumber || '')}, ${p.soldNetKg} kg)</div>`).join('')}
+            </div>
+          `;
+        }
               </div>
             </div>
           `;
