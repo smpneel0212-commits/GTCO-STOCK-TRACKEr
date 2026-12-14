@@ -469,7 +469,7 @@
     if (pushDebounceTimer) clearTimeout(pushDebounceTimer);
     pushDebounceTimer = setTimeout(() => {
       syncNow('auto').catch(() => { /* silently record error in meta */ });
-    }, 900);
+    }, 150);
   }
 
   /* ----------------------------------------------------------------------
@@ -541,7 +541,7 @@
       syncTimer = setInterval(() => {
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         syncNow('auto').catch(() => {});
-      }, 15000);
+      }, 3000);
     }
   }
 
@@ -568,6 +568,14 @@
         const c = readCfg();
         if (c.enabled && c.autoSync && c.endpoint) syncNow('auto').catch(() => {});
       });
+      if (typeof document !== 'undefined') {
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            const c = readCfg();
+            if (c.enabled && c.autoSync && c.endpoint) syncNow('auto').catch(() => {});
+          }
+        });
+      }
     }
   }
 
