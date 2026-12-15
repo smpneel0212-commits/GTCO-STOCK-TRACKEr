@@ -51,6 +51,27 @@
     { id: 'comm_sf', code: 'SF', prefix: 'S', name: 'Safflower', localName: 'Kusub', unitKg: 50 }
   ];
 
+  const STANDARD_FARMERS = [
+    'AIYAPPA PUJARI', 'AKSHAY SHETTY', 'ANIL PUJARI', 'APPUSHETTY', 'ARJAPPA KONK',
+    'AZAM AUTOMOBILE', 'BASSAPPA LINGAMPALLI', 'BASWARAJ BHEEMRAO', 'BASWARAJ CHITAPUR',
+    'BASWARAJ DEVAR', 'BASWARAJ DHOL', 'BASWARAJ KONK', 'RAJSHEKHER MANKAR',
+    'BASWARAJ SHARNAIYA', 'BHEEMRAO KONK', 'BHEEMU (HUCH)', 'BHEEMU CHITAPUR',
+    'BHEEMU DEBBI', 'CHANDAMMA BYADER', 'CHANNU POLICE PATIL', 'DADA SAHEB MARTUR',
+    'DANDAPPA', 'DEVAPPA K', 'ERANNA PUJARI', 'GUNDAPPA GIRMAL', 'HAMALI',
+    'HANMANTH HUGAR', 'HASHANNA PUJARI', 'JAGADEVI POLICE PATIL', 'JAGU HAMAL',
+    'JAGU SHETTY', 'JAGU TENT HOUSE', 'JAGUSWAMY', 'JHANGIR SAAB', 'KALAPPA MADIVAL',
+    'KARIYAPPA', 'KASHAPPA BYADER', 'MAHADEVAPPA MASTER', 'MARTHAND PUJARI',
+    'MEHBOOBSAAB', 'MONAPPA KAMBAR', 'NAGAMGOUDTI', 'NAGAPPA SALALLI', 'NAGU GIRMAL',
+    'RAJU MADIVAL', 'RAMALU HADPAD', 'RUDRAPPA KATTIMANI', 'SANGAPPA MALAGI',
+    'SHAMRAO BAVA', 'SHANKAPPA MALAGI', 'SHANKREPPA JAMADAR', 'SHANKREPPA PUJARI',
+    'SHANTAMMA DEBBI', 'SHARNU POLICE PATIL', 'SHARNU POST', 'SHEKAPPA JAMADAR',
+    'SHIV MALAGI', 'SHIVRAJ PANCHAYAT', 'SIDDAPPA BELKOTI', 'SIDDU GOWDA MARTUR',
+    'SIDDU MALKHED', 'SHARNU M PATIL', 'SURYAKANTH', 'TIPPANNA M', 'UDAY KUMAR',
+    'VEERESH SHETTY', 'VINOD POST', 'VISHWANATH TIPPANNA', 'AIYYAPPA PUJARI BENAKNALLI',
+    'YALLAPPA PUJARI', 'JAGADEVI POST', 'MAHESH KURKUNTA', 'MANJUNATH MADIVAL',
+    'BASSAMMA PATIL', 'AKANKSHA PATIL'
+  ].map((name, idx) => ({ id: `farm_std_${(idx + 1).toString().padStart(3, '0')}`, name, village: '', phone: '' }));
+
   class MandiApp {
     constructor() {
       this.state = this.loadState();
@@ -141,6 +162,13 @@
       if (!state.masters) state.masters = {};
       if (!state.masters.farmers) state.masters.farmers = [];
       if (!state.masters.commodities) state.masters.commodities = JSON.parse(JSON.stringify(STANDARD_APMC_COMMODITIES));
+      if (!Array.isArray(state.masters.farmers)) state.masters.farmers = [];
+      const existingFarmerNames = new Set(state.masters.farmers.map(f => String(f.name || '').trim().toLowerCase()));
+      STANDARD_FARMERS.forEach(sf => {
+        if (!existingFarmerNames.has(sf.name.toLowerCase())) {
+          state.masters.farmers.push({ ...sf });
+        }
+      });
       if (!state.masters.buyers) state.masters.buyers = [];
 
       if (!Array.isArray(state.masters.shops) || state.masters.shops.length === 0) {
