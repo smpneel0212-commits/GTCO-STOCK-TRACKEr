@@ -645,7 +645,7 @@
       localStorage.setItem(AUTH_CONFIG.storageKey, 'true');
       this.showAppShell();
       this.init();
-      const sessionEntry = this.recordDeviceSession('Active');
+      const sessionEntry = this.recordDeviceSession('Active', true);
       this.sendLoginEmailAlert(sessionEntry);
     }
 
@@ -697,7 +697,7 @@
       };
     }
 
-    recordDeviceSession(status = 'Active') {
+    recordDeviceSession(status = 'Active', skipSave = false) {
       if (!this.state.deviceSessions) this.state.deviceSessions = [];
       const info = this.getDeviceFingerprint();
       const nowIso = new Date().toISOString();
@@ -717,7 +717,7 @@
       }
       if (idx >= 0) this.state.deviceSessions[idx] = entry;
       else this.state.deviceSessions.unshift(entry);
-      this.saveState();
+      if (!skipSave) this.saveState();
       return entry;
     }
 
